@@ -22,6 +22,6 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 
 `--verify-ssa` は、外部への書込みや通信がない単一ファイルの例に使います。各経路で2回実行して終了コード・出力・診断の一致を確認します。停止する式を `expression` に書くと、ソース内で1回だけ現れるその文字列を UTF-8 バイト列で探し、診断と最終停止イベントの位置を確かめます。履歴は一時フォルダで比較します。
 
-[固定シードでの検査](docs/seeded-testing.md)や [Cerune で関数呼出しを生成する試験](docs/cerune-calls.md)もあります。生成先の網羅と安全性の評価は今後の課題です。
+[固定シードの四則演算](docs/seeded-testing.md)では、停止位置のずれを保ったまま数値を小さくして再現例を探せます。[Cerune で関数呼出しを生成する試験](docs/cerune-calls.md)もあります。生成先の網羅と安全性の評価は今後の課題です。
 
 投稿は [CONTRIBUTING.md](CONTRIBUTING.md) と [SECURITY.md](SECURITY.md) に従ってください。再現例の研究は [Fracta](https://github.com/Cerune-Lang/Fracta) と分担します。ライセンスは未決定です。
