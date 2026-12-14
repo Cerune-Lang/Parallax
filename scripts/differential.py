@@ -65,11 +65,17 @@ def check_history(result, records, spec, span):
         raise ValueError("runtime-v1 and trace-v1 disagree")
 
 
-def check_case(binary, case, spec, timeout, verify_ssa):
+def execution_routes(verify_ssa):
     routes = [(name, ()) for name in ROUTES]
     if verify_ssa:
         routes.append(("run-mir", ("--ssa",)))
         routes.extend(("run-mir", ("--ssa", "--pass", name)) for name in PASSES)
+    return routes
+
+
+def check_case(binary, case, spec, timeout, verify_ssa):
+    routes = execution_routes(verify_ssa)
+    if verify_ssa:
         span = stop_span(case.read_bytes(), spec)
     reference = None
     failures = 0

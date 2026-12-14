@@ -9,11 +9,17 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
+import tempfile
 
-from differential import ROUTES, compare_result, DIAGNOSTIC
+from differential import DIAGNOSTIC, compare_result, execute, execution_routes, stop_span
 
+ARITHMETIC_STOP = re.compile(
+    rb'cerune: runtime-v1 code=(division-by-zero|division-overflow|integer-overflow) '
+    rb'node=([0-9]{1,10}) bytes=([0-9]{1,20})\.\.([0-9]{1,20})\n'
+)
 MIN_I32 = -(2 ** 31)
 MAX_I32 = 2 ** 31 - 1
 OPS = ('+', '-', '*', '/')
@@ -32,6 +38,9 @@ class Case:
         assert MIN_I32 <= self.right <= MAX_I32
         return f'left: i32 = {self.left};\nright: i32 = {self.right};\nprint(left {self.op} right);\n'
 
+    def failure(self, code):
+        return {'kind': 'failure', 'code': code, 'stdout': '', 'expression': f'left {self.op} right'}
+
     def oracle(self):
         a, b = self.left, self.right
         if self.op == '+':
@@ -42,15 +51,15 @@ class Case:
             result = a * b
         elif self.op == '/':
             if b == 0:
-                return {'kind': 'failure', 'code': 'division-by-zero', 'stdout': ''}
+                return self.failure('division-by-zero')
             if a == MIN_I32 and b == -1:
-                return {'kind': 'failure', 'code': 'division-overflow', 'stdout': ''}
+                return self.failure('division-overflow')
             quotient = abs(a) // abs(b)
             result = -quotient if (a < 0) != (b < 0) else quotient
         else:
             raise ValueError('unsupported operation')
         if result < MIN_I32 or result > MAX_I32:
-            return {'kind': 'failure', 'code': 'integer-overflow', 'stdout': ''}
+            return self.failure('integer-overflow')
         return {'kind': 'success', 'stdout': f'{result}\n'}
 
 
@@ -62,12 +71,10 @@ def generate(seed, count):
         yield Case(operand(), rng.choice(OPS), operand())
 
 
-def run_one(binary, source, route, timeout):
+def run_one(binary, source, command, flags, timeout):
     try:
-        result = subprocess.run(
-            [str(binary), route, str(source), '--diagnostic-format', 'runtime-v1'],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, check=False,
-        )
+        args = [str(binary), command, str(source), *flags, '--diagnostic-format', 'runtime-v1']
+        result = execute(args, timeout)
     except subprocess.TimeoutExpired:
         return ('timeout',), None
     except OSError:
@@ -77,17 +84,38 @@ def run_one(binary, source, route, timeout):
     return status, result
 
 
-def assess(case, binary, source, timeout):
+def assess(case, binary, source, timeout, with_ssa=False):
     source.write_text(case.source(), encoding='utf-8')
     oracle = case.oracle()
     statuses = []
     incorrect = []
-    for route in ROUTES:
-        status, result = run_one(binary, source, route, timeout)
+    # Only generators with one unambiguous failing expression opt in.
+    span = stop_span(source.read_bytes(), oracle) if 'expression' in oracle else None
+    first_node = None
+    for command, flags in execution_routes(with_ssa):
+        route = ' '.join((command, *flags))
+        status, result = run_one(binary, source, command, flags, timeout)
         statuses.append(status)
         if result is None:
             incorrect.append((route, status[0]))
-        elif not compare_result(result, oracle):
+            continue
+        if span is not None:
+            match = ARITHMETIC_STOP.fullmatch(result.stderr)
+            if match is None:
+                incorrect.append((route, 'invalid-diagnostic'))
+            else:
+                reason, node, start, end = match.groups()
+                if first_node is None:
+                    first_node = node
+                if node != first_node:
+                    incorrect.append((route, 'different-node'))
+                if reason != oracle['code'].encode():
+                    incorrect.append((route, 'wrong-reason', reason.decode()))
+                # Operands shrink before the print statement, so absolute offsets change.
+                delta = (int(start) - span[0], int(end) - span[1])
+                if delta != (0, 0):
+                    incorrect.append((route, 'wrong-span', *delta))
+        if not compare_result(result, oracle):
             incorrect.append((route, 'oracle-mismatch'))
     if len(set(statuses)) > 1:
         incorrect.append(('routes', 'disagreement'))
@@ -105,6 +133,7 @@ def simpler_values(value):
 
 def minimize(case, fingerprint, probe, budget=48):
     current = case
+    expected_code = case.oracle().get('code')
     attempts = 0
     while attempts < budget:
         proposals = []
@@ -112,11 +141,16 @@ def minimize(case, fingerprint, probe, budget=48):
             proposals.append(Case(left, current.op, current.right))
         for right in simpler_values(current.right):
             proposals.append(Case(current.left, current.op, right))
-        candidates = sorted((x for x in set(proposals) if size(x) < size(current)), key=size)
+        candidates = sorted(
+            (x for x in set(proposals) if size(x) < size(current)),
+            key=lambda x: (size(x), x.left, x.right),
+        )
         changed = False
         for candidate in candidates:
             if attempts >= budget:
                 break
+            if candidate.oracle().get('code') != expected_code:
+                continue
             attempts += 1
             if probe(candidate) == fingerprint:
                 current = candidate
@@ -144,6 +178,7 @@ def main(argv=None):
     parser.add_argument('--corpus', type=Path, default=Path('corpus/seeds.json'))
     parser.add_argument('--seed', type=int, action='append', help='Override the curated seed corpus')
     parser.add_argument('--count', type=int, default=24, help='Cases per seed (max 1000)')
+    parser.add_argument('--with-ssa', action='store_true', help='Include SSA and each optimization pass')
     parser.add_argument('--timeout', type=int, default=3, help='Per-route seconds (max 60)')
     parser.add_argument('--budget', type=int, default=48, help='Reduction probes (max 200)')
     parser.add_argument('--out-dir', type=Path, default=Path('.parallax-findings'))
@@ -157,20 +192,20 @@ def main(argv=None):
     if not binary.is_file():
         parser.error('binary does not exist')
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    scratch = args.out_dir / 'current.ceru'
     total = 0
     findings = 0
-    try:
+    with tempfile.TemporaryDirectory(dir=args.out_dir) as folder:
+        scratch = Path(folder) / 'current.ceru'
         for seed in seeds:
             for index, case in enumerate(generate(seed, args.count)):
                 total += 1
-                fingerprint = assess(case, binary, scratch, args.timeout)
+                fingerprint = assess(case, binary, scratch, args.timeout, args.with_ssa)
                 if not fingerprint:
                     continue
                 findings += 1
                 shrunk, attempts = minimize(
                     case, fingerprint,
-                    lambda candidate: assess(candidate, binary, scratch, args.timeout),
+                    lambda candidate: assess(candidate, binary, scratch, args.timeout, args.with_ssa),
                     budget=args.budget,
                 )
                 dirname = args.out_dir / f'finding-{findings:04d}'
@@ -183,8 +218,6 @@ def main(argv=None):
                     'reduction_probes': attempts,
                 }, indent=2) + '\n', encoding='utf-8')
                 print(f'Potential discrepancy saved locally in {dirname}; do not publish without review.', file=sys.stderr)
-    finally:
-        scratch.unlink(missing_ok=True)
     print(f'Checked {total} deterministic cases; findings: {findings}')
     return int(findings > 0)
 
