@@ -1,9 +1,13 @@
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json
+from unittest.mock import patch
 import subprocess
 import unittest
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.differential import compare_result
+from scripts.differential import check_case, check_history, compare_result, stop_span
 
 class TestOracle(unittest.TestCase):
     def test_success(self):
@@ -15,5 +19,61 @@ class TestOracle(unittest.TestCase):
     def test_crash_rejected(self):
         result = subprocess.CompletedProcess([], -11, b"before\n", b"cerune: runtime-v1 code=division-by-zero\n")
         self.assertFalse(compare_result(result, {"kind":"failure", "code":"division-by-zero", "stdout":"before\n"}))
+
+
+
+class TraceChecks(unittest.TestCase):
+    spec = {"kind": "failure", "code": "division-by-zero", "stdout": "before\n", "expression": "1 / 0"}
+    stop = {"schema": "trace-v1", "event": "stop", "seq": 1, "code": "division-by-zero",
+            "node": 3, "file": 0, "start": 24, "end": 29}
+    end = {"schema": "trace-v1", "event": "end", "status": "complete"}
+    failure = subprocess.CompletedProcess(
+        [], 1, b"before\n", b"cerune: runtime-v1 code=division-by-zero node=3 bytes=24..29\n"
+    )
+
+    def test_positions_count_bytes_including_cr_and_multibyte_text(self):
+        prefix = 'print("計測");\r\nprint('.encode()
+        self.assertEqual(stop_span(prefix + b"1 / 0);", self.spec), (24, 29))
+        for source in (b"print(2);", b"1 / 0 + 1 / 0"):
+            with self.assertRaises(ValueError):
+                stop_span(source, self.spec)
+
+    def test_cli_and_trace_must_identify_the_expected_site(self):
+        check_history(self.failure, [self.stop, self.end], self.spec, (24, 29))
+        for field, value in (("node", 4), ("file", 2), ("start", 23), ("end", 30),
+                             ("code", "integer-overflow"), ("seq", 2)):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check_history(self.failure, [{**self.stop, field: value}, self.end], self.spec, (24, 29))
+        with self.assertRaises(ValueError):
+            check_history(self.failure, [self.stop, self.end], self.spec, (23, 28))
+
+    def test_incomplete_or_extra_events_fail(self):
+        for records in ([], [self.stop], [self.end], [self.stop, self.stop, self.end],
+                        [self.stop, {**self.end, "status": "truncated"}]):
+            with self.assertRaises(ValueError):
+                check_history(self.failure, records, self.spec, (24, 29))
+        with self.assertRaises(ValueError):
+            check_history(self.failure, [self.stop, self.end], {"kind": "success"}, None)
+
+    def test_observer_and_pass_differences_are_detected(self):
+        def fake(args, timeout):
+            output = b"ok\n"
+            if "--trace" in args:
+                events = [self.end]
+                if "ssa-sccp-v1" in args:
+                    output = b"changed\n"
+                if "ssa-licm-v1" in args:
+                    events.insert(0, {"schema": "trace-v1", "event": "call", "seq": 1})
+                Path(args[-1]).write_text("".join(json.dumps(row) + "\n" for row in events))
+            return subprocess.CompletedProcess(args, 0, output, b"")
+
+        with patch("scripts.differential.execute", side_effect=fake) as run:
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
+                failures = check_case("cerune", Path(__file__), {"kind": "success", "stdout": "ok\n"}, 1, True)
+            self.assertEqual(run.call_count, 16)
+            self.assertEqual(failures, 2)
+            self.assertIn("tracing changed", errors.getvalue())
+            self.assertIn("event history differs", errors.getvalue())
+
 
 if __name__ == "__main__": unittest.main()

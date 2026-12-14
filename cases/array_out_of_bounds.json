@@ -1,5 +1,6 @@
 {
   "kind": "failure",
   "code": "array-index-out-of-bounds",
-  "stdout": "before\n"
+  "stdout": "before\n",
+  "expression": "values[1]"
 }
