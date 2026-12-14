@@ -1,5 +1,6 @@
 {
   "kind": "failure",
   "code": "integer-overflow",
-  "stdout": "before\n"
+  "stdout": "before\n",
+  "expression": "2147483647i32 + 1"
 }

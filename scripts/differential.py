@@ -6,9 +6,12 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 ROUTES = ("run", "run-mir", "run-vm")
+PASSES = ("ssa-const-fold-v1", "ssa-copy-elim-v1", "ssa-sccp-v1", "ssa-licm-v1")
 DIAGNOSTIC = re.compile(rb"(?m)^cerune: runtime-v1 code=([a-z0-9-]+)(?=\s|$)")
+
 
 def compare_result(result, spec):
     if spec["kind"] == "success":
@@ -19,11 +22,96 @@ def compare_result(result, spec):
         and DIAGNOSTIC.findall(result.stderr) == [spec["code"].encode("ascii")]
     )
 
+
+def stop_span(source, spec):
+    if spec["kind"] == "success":
+        return None
+    if spec["kind"] != "failure" or not isinstance(spec.get("expression"), str):
+        raise ValueError("expected success or a failure with a source expression")
+    expression = spec["expression"].encode()
+    start = source.find(expression)
+    if not expression or start < 0 or source.find(expression, start + 1) >= 0:
+        raise ValueError("failure needs an expression that occurs exactly once")
+    return start, start + len(expression)
+
+
+def check_history(result, records, spec, span):
+    """Match this single-file program's final event to the source and CLI."""
+    if any(not isinstance(event, dict) for event in records):
+        raise ValueError("invalid trace event")
+    if not records or records[-1] != {"schema": "trace-v1", "event": "end", "status": "complete"}:
+        raise ValueError("missing complete trace")
+    stops = []
+    for index, event in enumerate(records[:-1], 1):
+        if (event.get("schema") != "trace-v1" or event.get("seq") != index
+                or event.get("event") in (None, "end")):
+            raise ValueError("invalid trace sequence")
+        if event["event"] == "stop":
+            stops.append(event)
+    if span is None:
+        if stops:
+            raise ValueError("unexpected stop on success")
+        return
+    if len(stops) != 1 or stops[0] != records[-2]:
+        raise ValueError("expected one final stop")
+    stop = stops[0]
+    start, end = span
+    node = stop.get("node")
+    if (type(node) is not int or node < 0 or stop.get("file") != 0
+            or stop.get("code") != spec["code"] or (stop.get("start"), stop.get("end")) != span):
+        raise ValueError("stop differs from expected expression or reason")
+    diagnostic = f"cerune: runtime-v1 code={spec['code']} node={node} bytes={start}..{end}\n"
+    if result.stderr != diagnostic.encode():
+        raise ValueError("runtime-v1 and trace-v1 disagree")
+
+
+def check_case(binary, case, spec, timeout, verify_ssa):
+    routes = [(name, ()) for name in ROUTES]
+    if verify_ssa:
+        routes.append(("run-mir", ("--ssa",)))
+        routes.extend(("run-mir", ("--ssa", "--pass", name)) for name in PASSES)
+        span = stop_span(case.read_bytes(), spec)
+    reference = None
+    failures = 0
+    for command, flags in routes:
+        args = [str(binary), command, str(case.resolve()), *flags, "--diagnostic-format", "runtime-v1"]
+        label = " ".join([command, *flags])
+        try:
+            result = execute(args, timeout)
+            if not compare_result(result, spec):
+                raise ValueError(f"unexpected exit, stdout or diagnostic (exit {result.returncode})")
+            if verify_ssa:
+                with tempfile.TemporaryDirectory() as folder:
+                    trace = Path(folder) / "events.jsonl"
+                    observed = execute([*args, "--trace", str(trace)], timeout)
+                    if (result.returncode, result.stdout, result.stderr) != (
+                            observed.returncode, observed.stdout, observed.stderr):
+                        raise ValueError("tracing changed the result")
+                    records = [json.loads(line) for line in trace.read_bytes().splitlines()]
+                check_history(result, records, spec, span)
+                if reference is None:
+                    reference = records
+                elif records != reference:
+                    raise ValueError("event history differs from run")
+            print(f"PASS {case.name} [{label}]")
+        except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+            failures += 1
+            print(f"FAIL {case.name} [{label}]: {exc}", file=sys.stderr)
+    return failures
+
+
+def execute(args, timeout):
+    return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
+                          timeout=timeout, check=False)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--cases", default="cases", type=Path)
     parser.add_argument("--timeout", default=10, type=int)
+    parser.add_argument("--verify-ssa", action="store_true",
+                        help="compare the SSA passes, stop locations and trace events for self-contained fixtures")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
@@ -42,29 +130,11 @@ def main():
             print(f"FAIL {case.name}: missing oracle", file=sys.stderr)
             failures += 1
             continue
-        results = []
-        for route in ROUTES:
-            try:
-                result = subprocess.run(
-                    [str(args.binary.resolve()), route, str(case.resolve()), "--diagnostic-format", "runtime-v1"],
-                    stdin=subprocess.DEVNULL, capture_output=True, timeout=args.timeout,
-                    check=False,
-                )
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                failures += 1
-                print(f"FAIL {case.name} [{route}]: {exc}", file=sys.stderr)
-                continue
-            if compare_result(result, spec):
-                print(f"PASS {case.name} [{route}]")
-            else:
-                failures += 1
-                print(f"FAIL {case.name} [{route}]: exit={result.returncode}, stdout={result.stdout!r}, stderr={result.stderr[:400]!r}, oracle={spec!r}",file=sys.stderr)
-            results.append((route, result))
-        if len(results) == len(ROUTES):
-            signatures = [(r.returncode, r.stdout, tuple(DIAGNOSTIC.findall(r.stderr))) for _,r in results]
-            if len(set(signatures)) != 1:
-                failures += 1
-                print(f"FAIL {case.name}: execution routes disagree",file=sys.stderr)
+        try:
+            failures += check_case(args.binary.resolve(), case, spec, args.timeout, args.verify_ssa)
+        except ValueError as exc:
+            failures += 1
+            print(f"FAIL {case.name}: {exc}", file=sys.stderr)
     print(f"Checked {len(cases)} cases; failures: {failures}")
     return int(failures != 0)
 

@@ -1,0 +1,10 @@
+fn masked(n: i64, sample: u32, mask: u32) -> u32 {
+    mut result: u32 = 0;
+    for (mut i: i64 = 0; i < n; i = i + 1) {
+        result = result ^ (sample & mask);
+    }
+    return result;
+}
+print(masked(0, 27u32, 15u32));
+print(masked(1, 27u32, 15u32));
+print(masked(2, 27u32, 15u32));

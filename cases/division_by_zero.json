@@ -1,5 +1,6 @@
 {
   "kind": "failure",
   "code": "division-by-zero",
-  "stdout": "before\n"
+  "stdout": "before\n",
+  "expression": "1 / 0"
 }
