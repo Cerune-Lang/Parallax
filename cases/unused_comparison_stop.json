@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "integer-overflow",
+  "stdout": "127\nok\n海\n255\n",
+  "expression": "(value + 1u8)"
+}

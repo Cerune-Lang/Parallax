@@ -1,0 +1,11 @@
+fn next_header(value: u8) -> void {
+    print(value);
+    priority: = (value + 1u8) >= 128u8;
+    if false { print(priority); }
+    print("ok");
+}
+
+next_header(127);
+print("海");
+next_header(255);
+print("after");
