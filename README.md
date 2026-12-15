@@ -4,6 +4,8 @@
 
 Parallax は [Cerune](https://github.com/Cerune-Lang/Cerune) の実行結果を、あらかじめ書いた期待値と照合します。たとえば [ループ後に停止する例](cases/stop_after_loop.ceru) にはゼロ除算が2か所あります。正しい実行では `0`、`1`、`計測` を順に表示し、[期待した式](cases/stop_after_loop.json) `12 / (limit - count)` で止まります。
 
+[優先度の例](cases/unused_priority.ceru) では詳細表示を無効にしても、呼出し元が読む下位 2 ビットを残します。[加算の例](cases/unused_comparison_stop.ceru) では同じ条件で `255 + 1` が桁あふれを起こします。`expression` には [Cerune のパーサー](https://github.com/Cerune-Lang/Cerune/blob/507696a5099eb38dafe5d8c07a48bfb7301be9f6/src/parser.rs#L1828-L1837) が式に含めた括弧も書きます。
+
 ## 試す
 
 Cerune CLI と Python 3.10 以降を用意します。GitHub Actions は Cerune の `master` をビルドします。

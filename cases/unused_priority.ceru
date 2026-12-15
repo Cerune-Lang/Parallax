@@ -1,0 +1,13 @@
+// The priority flag has no reader after the verbose branch disappears.
+// The low two bits are still needed by the caller.
+fn channel(header: u8) -> u8 {
+    bits: = header & 3u8;
+    priority: = (bits | (header & 128u8)) > 3u8;
+    if false { print(priority); }
+    return bits;
+}
+
+print(channel(0));
+print(channel(127));
+print(channel(128));
+print(channel(255));

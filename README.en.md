@@ -4,6 +4,8 @@
 
 Parallax checks [Cerune](https://github.com/Cerune-Lang/Cerune) programs against independent expectations. For example, [this loop](cases/stop_after_loop.ceru) contains two divisions by zero. It should print `0`, `1` and `計測` on successive lines, then stop at [the expected expression](cases/stop_after_loop.json) `12 / (limit - count)`.
 
+In the [priority example](cases/unused_priority.ceru), the caller still needs the low two bits when verbose output is off. The [addition example](cases/unused_comparison_stop.ceru) must still stop on `255 + 1`. Include the parentheses in `expression` when the [Cerune parser](https://github.com/Cerune-Lang/Cerune/blob/507696a5099eb38dafe5d8c07a48bfb7301be9f6/src/parser.rs#L1828-L1837) includes them in the span.
+
 ## Run the checks
 
 Use the Cerune CLI and Python 3.10 or newer. GitHub Actions builds Cerune from `master`.
