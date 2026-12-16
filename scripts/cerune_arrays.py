@@ -5,9 +5,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 
-from differential import check_case
+from differential import check_generated
 
 COUNT = 32
 
@@ -144,15 +143,7 @@ def main():
         if output.returncode or output.stderr:
             raise ValueError(f"generator failure: {output.stderr[:300]!r}")
         cases = list(expand(decode(output.stdout.decode("utf-8"))))
-        errors = 0
-        with tempfile.TemporaryDirectory(prefix="parallax-arrays-") as tmp:
-            for i, case in enumerate(cases):
-                source = Path(tmp) / f"array-{i}.ceru"
-                source.write_text(case.source(), encoding="utf-8")
-                if check_case(binary, source, case.oracle(), 3, args.with_ssa, quiet=True):
-                    errors += 1
-        print(f"Checked {len(cases)} array cases; discrepancies: {errors}")
-        return int(errors != 0)
+        return check_generated(binary, cases, "array", args.with_ssa)
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"FAIL array generator: {exc}", file=sys.stderr)
         return 1

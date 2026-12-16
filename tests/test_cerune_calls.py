@@ -2,10 +2,12 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from cerune_calls import CallCase, ROUTES, assess, decode
+from cerune_calls import CallCase, decode, expand
+from differential import check_generated, check_history, stop_span
 
 def rows():
     return [(mode,3,second if mode in (3,6) else -2)
@@ -20,7 +22,9 @@ class CallProtocolTests(unittest.TestCase):
         expected=("1\n","2\n","3\n-2\n1\n","91\n3\n","3\n6\n-2\n","3\ncall!\n","88\n")
         for case, stdout in zip(cases[:7],expected):
             self.assertEqual(case.oracle(),{"kind":"success","stdout":stdout})
-        self.assertEqual(cases[7].oracle(),{"kind":"failure","code":"division-by-zero","stdout":"3\n"})
+        self.assertEqual(cases[7].oracle(),{
+            "kind": "failure", "code": "division-by-zero", "stdout": "3\n",
+            "expression": "1 / 0", "calls": ["seen"]})
         self.assertEqual(cases[11].oracle()["stdout"],"91\n92\n4\n")
         self.assertEqual(cases[14].oracle()["stdout"],"3\n88\n")
 
@@ -47,19 +51,40 @@ class CallProtocolTests(unittest.TestCase):
             with self.subTest(data=data[:25]),self.assertRaises(ValueError):
                 decode(data)
 
+    def test_competing_calls(self):
+        cases = list(expand(decode(protocol(rows()))))
+        self.assertEqual(len(cases), 20)
+        left, right = cases[8:10]
+        self.assertEqual(left.oracle()["stdout"], right.oracle()["stdout"])
+        for case, expression, order in [(left, "11 / n", ["first"]), (right, "22 / n", ["first", "second"])]:
+            raw = case.source().replace("\n", "\r\n").encode()
+            spec = case.oracle()
+            self.assertEqual(spec["calls"], order)
+            start, end = stop_span(raw, spec)
+            self.assertEqual(raw[start:end].decode(), expression)
+            self.assertGreater(start, raw.decode().index(expression))
+
+    def test_reject_second_call_even_if_all_routes_agree(self):
+        spec = CallCase(8, 3, 0).oracle()
+        records = [{"schema": "trace-v1", "event": "call", "function": name, "seq": i}
+                   for i, name in enumerate(["first", "second"], 1)]
+        records.append({"schema": "trace-v1", "event": "end", "status": "complete"})
+        with self.assertRaisesRegex(ValueError, "call order"):
+            check_history(None, records, spec, (0, 6))
+
     def test_four_routes_and_stdout(self):
-        case=CallCase(7,3,0)
-        good=subprocess.CompletedProcess([],1,b"3\n",b"cerune: runtime-v1 code=division-by-zero\n")
-        bad=subprocess.CompletedProcess([],1,b"",b"cerune: runtime-v1 code=division-by-zero\n")
-        with TemporaryDirectory() as temp:
-            source=Path(temp)/"case.ceru"
-            with patch("cerune_calls.subprocess.run",return_value=good) as run:
-                self.assertFalse(assess(case,Path("cerune"),source))
-                self.assertEqual(run.call_count,len(ROUTES))
-                self.assertEqual(run.call_args_list[2].args[0][1:4],
-                                 ["run-mir",str(source),"--ssa"])
-            with patch("cerune_calls.subprocess.run",side_effect=[good,bad,good,good]):
-                self.assertIn(("MIR","oracle-mismatch"),assess(case,Path("cerune"),source))
+        case = CallCase(7, 3, 0)
+        good = subprocess.CompletedProcess([], 1, b"3\n", b"cerune: runtime-v1 code=division-by-zero\n")
+        bad = subprocess.CompletedProcess([], 1, b"", good.stderr)
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
+            with patch("differential.execute", return_value=good) as run:
+                self.assertFalse(check_generated("cerune", [case], "call", False, include_ssa=True))
+                self.assertEqual(run.call_count, 4)
+                ssa = run.call_args_list[2].args[0]
+                self.assertEqual((ssa[1], ssa[3]), ("run-mir", "--ssa"))
+            with patch("differential.execute", side_effect=[good, bad, good, good]):
+                self.assertTrue(check_generated("cerune", [case], "call", False, include_ssa=True))
+                self.assertIn("run-mir", errors.getvalue())
 
 if __name__=="__main__":
     unittest.main()

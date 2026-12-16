@@ -1,24 +1,29 @@
-# Cerune-authored function-call testing / Ceruneによる関数呼び出し検証
+# どの引数で止まったか
 
-`cerune/generate_calls.ceru` emits **16 deterministic bounded call cases**. `scripts/cerune_calls.py` validates its numeric protocol and compares IR, MIR, SSA and VM outputs with an **independent Python oracle**.
+[English](cerune-calls.en.md) · [生成器](../cerune/generate_calls.ceru) · [検査プログラム](../scripts/cerune_calls.py)
 
 ```sh
-python3 scripts/cerune_calls.py --binary /path/to/cerune --generator cerune/generate_calls.ceru
+python3 scripts/cerune_calls.py --with-ssa --binary /path/to/cerune
 ```
 
-Protocol v1: version `1`, count `16`, followed by `mode`, `a`, `b` for each case. Two cases per mode, operands in -40..40, and both return branches for modes 3 and 6.
+`add(first(x), second(0))` の二つの例は、同じ文字列と数値を出力した後、どちらもゼロ除算で止まります。呼出し順と停止位置から、最後に計算した式が分かります。
 
-| Mode | Tested behavior |
+| x | 呼出し順 | 停止式 |
+| --- | --- | --- |
+| 0 | first | `11 / n` |
+| 1 | first → second | `22 / n` |
+
+両方とも `add` に入る前に止まります。Python で期待した順と位置を求め、各経路の記録と照合します。位置は改行も含めてソース先頭から UTF-8 のバイト数で数えます。
+
+## 20 例の作り方
+
+Cerune の生成器は版番号 1、件数 16、続いて各例の `mode`、`a`、`b` を整数で 1 行ずつ出力します。各モード 2 件、数値は −40〜40 です。モード 3 と 6 は `b` に 0 と 1 を一度ずつ使います。
+
+| mode | 調べる動き |
 | --- | --- |
-| 0 | Direct function call |
-| 1 | Nested non-recursive calls |
-| 2 | Left-to-right argument evaluation / stdout |
-| 3 | Value-returning early return |
-| 4 | Copied array passed to and returned from a function |
-| 5 | String argument and returned string |
-| 6 | Void early return |
-| 7 | Runtime failure in the second argument after previous stdout |
+| 0・1 | 直接呼出し、入れ子の呼出し |
+| 2・3 | 引数の左からの評価、途中で値を返す関数 |
+| 4・5 | 配列をコピーして変更した後の元の値、文字列の引数と戻り値 |
+| 6・7 | 値を返さずに終了する関数、最初の引数を表示してから次の引数で停止 |
 
-The oracle verifies stdout, status and `runtime-v1` diagnostic codes, then checks agreement between all four routes. The Python process handles file I/O, subprocess isolation and independent expected values. **Recursion and C/LLVM/QBE/WAT/Native comparisons are out of scope.** Do not automatically publish suspected security differences; investigate privately under `SECURITY.md`.
-
-日本語: Cerune製の固定seedによる関数呼び出しケースをPythonの独立期待値で検証します。再帰・生成バックエンドは別PRで扱います。
+モード 7 の各例に表の 2 通りを加えます。通常は HIR・MIR・SSA・VM で終了コード、出力、停止理由を検査します。`--with-ssa` では最適化を 1 種類ずつ適用した SSA も加え、[計 8 通り](../README.md)で記録の有無、イベント列、停止式を検査します。対象は再帰を含まない呼出しです。安全性に関わる差異は [報告手順](../SECURITY.md) に沿って扱います。
