@@ -1,0 +1,65 @@
+from contextlib import redirect_stderr
+from io import StringIO
+import json
+from pathlib import Path
+from subprocess import CompletedProcess
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.differential import check_case
+
+
+class SavedImages(unittest.TestCase):
+    case = Path(__file__).resolve().parents[1] / "cases/basic_arithmetic.ceru"
+    spec = {"kind": "success", "stdout": "42\n"}
+
+    def run_check(self, *, mismatch=False, refusal=None, partial=False, reason="unsupported scalar type"):
+        builds = []
+        replays = []
+
+        def fake(args, timeout):
+            if args[1] == "build":
+                builds.append(args[2])
+                self.assertEqual(Path(args[3]).read_bytes(), self.case.read_bytes())
+                self.assertIn("--include-sources", args)
+                if not refusal or partial:
+                    Path(args[-1]).write_bytes(b"example")
+                if refusal:
+                    text = f"cerune: cannot build {args[2]} image: {reason}\n"
+                    return CompletedProcess(args, 1, b"", text.encode())
+                return CompletedProcess(args, 0, b"", b"")
+            events = [{"schema": "trace-v1", "event": "end", "status": "complete"}]
+            if args[1] == "run-image":
+                replays.append(args[2])
+                image = Path(args[3])
+                self.assertTrue(image.is_file())
+                self.assertFalse((image.parent / self.case.name).exists())
+                if mismatch and args[2] == "vm":
+                    events.insert(0, {"schema": "trace-v1", "event": "call", "seq": 1})
+            if "--trace" in args:
+                Path(args[-1]).write_text("".join(json.dumps(e) + "\n" for e in events))
+            return CompletedProcess(args, 0, b"42\n", b"")
+
+        spec = dict(self.spec)
+        if refusal:
+            spec["image_error"] = refusal
+        with patch("scripts.differential.execute", side_effect=fake), redirect_stderr(StringIO()) as log:
+            failures = check_case("cerune", self.case, spec, 1, False, quiet=True, verify_images=True)
+        self.assertEqual(builds, ["ir", "vm"])
+        self.assertEqual(replays, [] if refusal else ["ir", "ir", "vm", "vm"])
+        self.assertTrue(self.case.is_file())
+        return failures, log.getvalue()
+
+    def test_reads_only_the_images_and_compares_events(self):
+        self.assertEqual(self.run_check(), (0, ""))
+        failures, reason = self.run_check(mismatch=True)
+        self.assertEqual(failures, 1)
+        self.assertIn("saved event history differs", reason)
+
+    def test_refusal_requires_the_exact_reason_and_no_partial_file(self):
+        reason = "unsupported scalar type"
+        self.assertEqual(self.run_check(refusal=reason), (0, ""))
+        self.assertEqual(self.run_check(refusal=reason, reason="I/O error")[0], 2)
+        self.assertEqual(self.run_check(refusal=reason, partial=True)[0], 2)

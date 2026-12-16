@@ -3,8 +3,10 @@
 [English](cerune-calls.en.md) · [生成器](../cerune/generate_calls.ceru) · [検査プログラム](../scripts/cerune_calls.py)
 
 ```sh
-python3 scripts/cerune_calls.py --with-ssa --binary /path/to/cerune
+python3 scripts/cerune_calls.py --with-ssa --verify-images --binary /path/to/cerune
 ```
+
+関数呼出し 20 例のうち 16 例では、保存した IR・VM にも同じ引数評価順と停止位置を求めます。残る 4 例は配列のコピーと文字列の連結が各 2 例です。通常実行で返す値と、保存時に拒否する理由の両方を調べます。
 
 `add(first(x), second(0))` の二つの例は、同じ文字列と数値を出力した後、どちらもゼロ除算で止まります。呼出し順と停止位置から、最後に計算した式が分かります。
 

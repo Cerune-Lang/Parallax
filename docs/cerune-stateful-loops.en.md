@@ -3,8 +3,10 @@
 [日本語](cerune-stateful-loops.md) · [Generator](../cerune/generate_loops.ceru) · [Runner](../scripts/cerune_loops.py)
 
 ```sh
-python3 scripts/cerune_loops.py --with-ssa --binary /path/to/cerune
+python3 scripts/cerune_loops.py --with-ssa --verify-images --binary /path/to/cerune
 ```
+
+All 36 cases run from both saved formats after the temporary source copy is removed. Compare output order and events with the source runs, including the seven cases that stop early.
 
 The outer loop prints 1 and then 2. The inner loop continues once, evaluates `value + 1` and breaks. Inputs 254 and 255 stop at the same addition. Prior output and the decisions for `inner < 2` identify the iteration.
 

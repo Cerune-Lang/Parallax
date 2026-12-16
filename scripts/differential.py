@@ -82,50 +82,96 @@ def execution_routes(verify_ssa, *, include_ssa=False):
     return routes
 
 
-def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_ssa=False):
+def checked_run(args, spec, timeout, span, *, trace):
+    args = [*args, "--diagnostic-format", "runtime-v1"]
+    result = execute(args, timeout)
+    if not compare_result(result, spec):
+        raise ValueError(f"unexpected exit, stdout or diagnostic (exit {result.returncode})")
+    if not trace:
+        return None
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "events.jsonl"
+        observed = execute([*args, "--trace", str(path)], timeout)
+        if (result.returncode, result.stdout, result.stderr) != (
+                observed.returncode, observed.stdout, observed.stderr):
+            raise ValueError("tracing changed the result")
+        records = [json.loads(line) for line in path.read_bytes().splitlines()]
+    check_history(result, records, spec, span)
+    return records
+
+
+def check_image(binary, route, case, spec, timeout, span, reference):
+    with tempfile.TemporaryDirectory(prefix="parallax-image-") as folder:
+        source = Path(folder) / case.name
+        source.write_bytes(case.read_bytes())
+        image = Path(folder) / f"{route}.json"
+        build = execute([str(binary), "build", route, str(source),
+                         "--include-sources", "-o", str(image)], timeout)
+        if "image_error" in spec:
+            message = f"cerune: cannot build {route} image: {spec['image_error']}\n".encode()
+            if (build.returncode != 1 or build.stdout or build.stderr != message
+                    or image.exists()):
+                raise ValueError("expected a clean refusal with the recorded reason")
+            return
+        if build.returncode or build.stdout or build.stderr or not image.is_file():
+            raise ValueError(f"unexpected build result (exit {build.returncode})")
+        source.unlink()
+        records = checked_run([str(binary), "run-image", route, str(image)],
+                              spec, timeout, span, trace=True)
+        if records != reference:
+            raise ValueError("saved event history differs from run")
+
+
+def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_ssa=False,
+               verify_images=False):
     routes = execution_routes(verify_ssa, include_ssa=include_ssa)
-    if verify_ssa:
-        span = stop_span(case.read_bytes(), spec)
+    trace = verify_ssa or verify_images
+    span = stop_span(case.read_bytes(), spec) if trace else None
     reference = None
     failures = 0
     for command, flags in routes:
-        args = [str(binary), command, str(case.resolve()), *flags, "--diagnostic-format", "runtime-v1"]
+        args = [str(binary), command, str(case.resolve()), *flags]
         label = " ".join([command, *flags])
         try:
-            result = execute(args, timeout)
-            if not compare_result(result, spec):
-                raise ValueError(f"unexpected exit, stdout or diagnostic (exit {result.returncode})")
-            if verify_ssa:
-                with tempfile.TemporaryDirectory() as folder:
-                    trace = Path(folder) / "events.jsonl"
-                    observed = execute([*args, "--trace", str(trace)], timeout)
-                    if (result.returncode, result.stdout, result.stderr) != (
-                            observed.returncode, observed.stdout, observed.stderr):
-                        raise ValueError("tracing changed the result")
-                    records = [json.loads(line) for line in trace.read_bytes().splitlines()]
-                check_history(result, records, spec, span)
-                if reference is None:
-                    reference = records
-                elif records != reference:
-                    raise ValueError("event history differs from run")
+            records = checked_run(args, spec, timeout, span, trace=trace)
+            if command == "run":
+                reference = records
+            elif records != reference:
+                raise ValueError("event history differs from run")
             if not quiet:
                 print(f"PASS {case.name} [{label}]")
         except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
             failures += 1
             print(f"FAIL {case.name} [{label}]: {exc}", file=sys.stderr)
+    if verify_images and reference is not None:
+        for route in ("ir", "vm"):
+            label = "build refusal" if "image_error" in spec else "run-image"
+            try:
+                check_image(binary, route, case, spec, timeout, span, reference)
+                if not quiet:
+                    print(f"PASS {case.name} [{label} {route}]")
+            except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+                failures += 1
+                print(f"FAIL {case.name} [{label} {route}]: {exc}", file=sys.stderr)
     return failures
 
 
-def check_generated(binary, cases, name, verify_ssa, *, include_ssa=False):
+def check_generated(binary, cases, name, verify_ssa, *, include_ssa=False, verify_images=False):
     failures = 0
+    refusals = 0
     with tempfile.TemporaryDirectory(prefix=f"parallax-{name}-") as tmp:
         for i, case in enumerate(cases):
             path = Path(tmp) / f"{name}-{i}.ceru"
             path.write_text(case.source(), encoding="utf-8")
-            if check_case(binary, path, case.oracle(), 3, verify_ssa, quiet=True, include_ssa=include_ssa):
+            spec = case.oracle()
+            refusals += int("image_error" in spec)
+            if check_case(binary, path, spec, 3, verify_ssa, quiet=True,
+                          include_ssa=include_ssa, verify_images=verify_images):
                 failures += 1
     routes = execution_routes(verify_ssa, include_ssa=include_ssa)
     print(f"Checked {len(cases)} {name} cases across {len(routes)} routes; discrepancies: {failures}")
+    if verify_images:
+        print(f"Expected per image format: {len(cases) - refusals} replays, {refusals} build refusals")
     return int(failures != 0)
 
 
@@ -141,6 +187,8 @@ def main():
     parser.add_argument("--timeout", default=10, type=int)
     parser.add_argument("--verify-ssa", action="store_true",
                         help="compare the SSA passes, stop locations and trace events for self-contained fixtures")
+    parser.add_argument("--verify-images", action="store_true",
+                        help="save and replay IR and VM images for single-file cases, checking traces")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
@@ -160,7 +208,8 @@ def main():
             failures += 1
             continue
         try:
-            failures += check_case(args.binary.resolve(), case, spec, args.timeout, args.verify_ssa)
+            failures += check_case(args.binary.resolve(), case, spec, args.timeout, args.verify_ssa,
+                                   verify_images=args.verify_images)
         except ValueError as exc:
             failures += 1
             print(f"FAIL {case.name}: {exc}", file=sys.stderr)
