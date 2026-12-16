@@ -23,7 +23,9 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
-[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/052cbbc8c9207d2a163fb3110a56d878dc602ed6) can save all ten cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/f1d27b6c3add1553ca48c3a9b8f7f02aff540d54) can save all eleven cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+
+In the [iteration example](cases/array_iteration.ceru), the first iteration changes the last price from 80 to 90 and `continue` skips 250. The loop reads a snapshot, so the total is 120 + 80 = 200. Reading the original array after the loop yields 90.
 
 The [array case](cases/array_out_of_bounds.json) must print `before` and stop at `values[1]` on every source route and both saved programs. A different stop site, reason or prior output fails the test.
 
