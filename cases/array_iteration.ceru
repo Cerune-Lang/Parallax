@@ -1,0 +1,16 @@
+fn prices() -> [u64; 3] {
+    print("prices");
+    return [120, 250, 80];
+}
+
+mut current: = prices();
+mut total: u64 = 0;
+for (price: u64 in current) {
+    current[2] = 90;
+    if price == 250 {
+        continue;
+    }
+    total = total + price;
+}
+print(total);
+print(current[2]);

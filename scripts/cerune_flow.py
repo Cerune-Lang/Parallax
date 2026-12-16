@@ -8,6 +8,7 @@ import tempfile
 
 from control_flow import BoolLiteral, Comparison, FlowCase, Logical
 from expressions import Binary, Leaf
+from differential import check_generated
 from seeded import OPS, assess
 
 COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
@@ -48,6 +49,7 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_flow.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Include SSA and each optimization pass")
+    parser.add_argument("--verify-images", action="store_true", help="Compare source and saved IR/VM traces")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -66,6 +68,8 @@ def main():
             raise ValueError("missing evaluated trap cases")
         if not any(o["kind"] == "success" for o in oracles):
             raise ValueError("missing successful branch cases")
+        if args.verify_images:
+            return check_generated(binary, cases, "flow", args.with_ssa, verify_images=True)
         with tempfile.TemporaryDirectory(prefix="parallax-flow-") as temp:
             scratch = Path(temp) / "case.ceru"
             failures = 0

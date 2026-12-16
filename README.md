@@ -23,13 +23,23 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | 上記に元の SSA と、定数畳み込み・コピー除去・定数伝播と分岐の簡約・ループ外への移動を1種類ずつ適用した SSA を追加。8通りで記録の有無とイベント列を照合 |
 | `--verify-images` | 通常の3通りと保存した IR・VM で、出力、診断、記録の有無、イベント列を照合。`--verify-ssa` を併用すると8通りと保存した2通りを比較 |
 
-[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/6ab3146ba9cb7d7e7f99824d94b8f981b8e24169)で、10例中9例を IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/f1d27b6c3add1553ca48c3a9b8f7f02aff540d54)で、11例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
 
-[配列の例](cases/array_out_of_bounds.json)では、通常実行は `before` と表示した後に `values[1]` で止まります。保存時は配列型に未対応のため、`image_error` に記した理由で終了コード 1 を返し、標準出力が空で、ファイルが作られないことを調べます。配列の保存に対応したら、この項目を削除して再実行時の停止位置も検査します。
+[配列を反復する例](cases/array_iteration.ceru)では、最初の反復で末尾の 80 を 90 に書き換え、250 は `continue` で飛ばします。ループは開始時の値を使うので合計は 120 + 80 = 200 です。ループの後で元の配列を読むと 90 が出ます。
+
+[配列の例](cases/array_out_of_bounds.json)では、通常実行と保存した IR・VM のすべてで、`before` の直後に `values[1]` で停止することを確かめます。添字の位置、停止理由、それまでの出力のどれかが違うと失敗です。
 
 `cases/` の各 `.ceru` に、正常終了時の出力を記した `.expected` または結果を指定した `.json` を置きます。停止例では `kind` を `failure` とし、`code` と停止前の `stdout` を書きます。
 
 どちらの検証オプションも、外部への書込みや通信がない単一ファイルの例に使います。各経路で2回実行して終了コード・出力・診断の一致を確認します。停止する式を `expression` に書くと、ソース内で1回だけ現れるその文字列を UTF-8 バイト列で探し、診断と最終停止イベントの位置を確かめます。履歴は一時フォルダで比較します。
+
+CI では次の入力も Cerune で作り、`--with-ssa --verify-images` で照合します。期待する値と最初に止まる式は Python で計算します。
+
+| 入力 | 例数 | 確かめること |
+| --- | ---: | --- |
+| [四則演算](docs/cerune-generator.md) | 12 | 符号付き整数の計算結果 |
+| [入れ子の式](docs/cerune-nested-generation.md) | 16 | 内側での桁あふれ、内側と外側のゼロ除算 |
+| [短絡評価](docs/cerune-control-flow.md) | 24 | 条件に応じてゼロ除算を含む右辺を読み飛ばすか、そこで停止するか |
 
 [配列代入の60例](docs/cerune-arrays.md)では、行・列・右辺のうち、停止前にどの関数が呼ばれたかを確かめます。
 

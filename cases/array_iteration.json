@@ -1,0 +1,7 @@
+{
+  "kind": "success",
+  "stdout": "prices\n200\n90\n",
+  "calls": [
+    "prices"
+  ]
+}
