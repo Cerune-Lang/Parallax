@@ -1,31 +1,115 @@
+import subprocess
 import sys
 import unittest
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from cerune_arrays import ArrayCase, decode, COUNT
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from cerune_arrays import ArrayCase, MatrixWrite, COUNT, decode, expand
+from differential import check_history, stop_span
+
+
+def protocol(rows):
+    return "\n".join(map(str, [1, COUNT, *(x for row in rows for x in row)])) + "\n"
+
+
+def rows():
+    indices = [1, 1, 1, -1, 3, -1, 3, 1]
+    return [(i // 8 % 2, i % 8, 1, 2, 3, 44, indices[i % 8]) for i in range(COUNT)]
+
 
 class ArrayTests(unittest.TestCase):
     def test_copy_is_independent(self):
-        case=ArrayCase(0,0,(4,8,12),99,1)
-        self.assertEqual(case.oracle()["stdout"],"begin\n[4, 99, 12]\n[4, 8, 12]\nend\n")
-        self.assertIn("mut saved: [i64; 3] = original;",case.source())
+        case = ArrayCase(0, 0, (4, 8, 12), 99, 1)
+        self.assertEqual(case.oracle()["stdout"], "begin\n[4, 99, 12]\n[4, 8, 12]\nend\n")
+        self.assertIn("mut saved: [i64; 3] = original;", case.source())
+
     def test_dynamic_copy_is_independent(self):
-        case=ArrayCase(1,1,(4,8,12),99,1)
-        self.assertEqual(case.oracle()["stdout"],"begin\n[4, 8, 12]\n[4, 99, 12]\nend\n")
-        self.assertIn("array_copy(",case.source())
+        case = ArrayCase(1, 1, (4, 8, 12), 99, 1)
+        self.assertEqual(case.oracle()["stdout"], "begin\n[4, 8, 12]\n[4, 99, 12]\nend\n")
+        self.assertIn("array_copy(", case.source())
+
     def test_read_and_bounds(self):
-        self.assertEqual(ArrayCase(0,2,(4,8,12),99,2).oracle()["stdout"],"begin\n12\n[4, 8, 12]\n[4, 8, 12]\nend\n")
-        for mode,index in [(3,-1),(4,3),(5,-1),(6,3)]:
-            self.assertEqual(ArrayCase(0,mode,(4,8,12),99,index).oracle(),
-                {"kind":"failure","code":"array-index-out-of-bounds","stdout":"begin\n"})
-    def test_rhs_not_evaluated_on_bad_index(self):
-        self.assertEqual(ArrayCase(1,7,(4,8,12),99,1).oracle()["code"],"division-by-zero")
-    def test_protocol(self):
-        rows=[(i//8%2,i%8,1,2,3,44,(-1 if i%8 in (3,5) else 3 if i%8 in (4,6) else 1)) for i in range(COUNT)]
-        protocol="\n".join(map(str,[1,COUNT,*(x for row in rows for x in row)]))+"\n"
-        self.assertEqual(len(decode(protocol)),COUNT)
-        for bad in ("",protocol+"0\n",protocol.replace("1\n32\n","2\n32\n",1)):
+        self.assertEqual(ArrayCase(0, 2, (4, 8, 12), 99, 2).oracle()["stdout"],
+                         "begin\n12\n[4, 8, 12]\n[4, 8, 12]\nend\n")
+        for kind in (0, 1):
+            for mode, index in [(3, -1), (4, 3), (5, -1), (6, 3)]:
+                case = ArrayCase(kind, mode, (4, 8, 12), 99, index)
+                expr = f"original[{index}]" if mode in (3, 4) else f"[{index}]"
+                self.assertEqual(case.oracle(), {
+                    "kind": "failure", "code": "array-index-out-of-bounds",
+                    "stdout": "begin\n", "expression": expr,
+                })
+
+    def test_bad_index_stops_before_trapping_rhs(self):
+        for kind in (0, 1):
+            for index in (-1, 3, 0, 2):
+                case = ArrayCase(kind, 7, (4, 8, 12), 99, index)
+                self.assertIn(f"original[{index}] = 1 / 0;", case.source())
+                result = case.oracle()
+                self.assertEqual(result["stdout"], "begin\n")
+                if index in (-1, 3):
+                    self.assertEqual(result["code"], "array-index-out-of-bounds")
+                    self.assertEqual(result["expression"], f"[{index}]")
+                else:
+                    self.assertEqual(result["code"], "division-by-zero")
+                    self.assertEqual(result["expression"], "1 / 0")
+
+    def test_matrix_checks_before_the_next_call(self):
+        for kind in (0, 1):
+            for row, col, text, expression in [
+                (-1, 3, "row\n", "[row()]"),
+                (3, -1, "row\n", "[row()]"),
+                (0, 3, "row\ncolumn\n", "[column()]"),
+                (0, -1, "row\ncolumn\n", "[column()]"),
+                (0, 2, "row\ncolumn\nrhs\n", "1 / 0"),
+            ]:
+                case = MatrixWrite(kind, (1, 2, 3), row, col)
+                result = case.oracle()
+                self.assertEqual((result["stdout"], result["expression"]), (text, expression))
+                source = case.source().replace("\n", "\r\n").encode()
+                start, end = stop_span(source, result)
+                self.assertEqual(source[start:end], expression.encode())
+
+    def test_same_reason_and_output_at_wrong_index_is_a_failure(self):
+        case = MatrixWrite(1, (1, 2, 3), -1, 3)
+        spec = case.oracle()
+        data = case.source().encode()
+        start = data.index(b"[column()]")
+        end = start + len(b"[column()]")
+        records = [
+            {"schema": "trace-v1", "seq": 1, "event": "stop", "file": 0, "node": 5,
+             "code": spec["code"], "start": start, "end": end},
+            {"schema": "trace-v1", "event": "end", "status": "complete"},
+        ]
+        message = f"cerune: runtime-v1 code={spec['code']} node=5 bytes={start}..{end}\n"
+        output = subprocess.CompletedProcess([], 1, b"row\n", message.encode())
+        with self.assertRaisesRegex(ValueError, "stop differs"):
+            check_history(output, records, spec, stop_span(data, spec))
+
+    def test_protocol_and_coverage(self):
+        original = decode(protocol(rows()))
+        expanded = list(expand(original))
+        self.assertEqual(expanded[:COUNT], original)
+        self.assertEqual(len(expanded), 60)
+        for kind in (0, 1):
+            examples = [c for c in expanded if isinstance(c, MatrixWrite) and c.kind == kind]
+            self.assertEqual({c.oracle()["expression"] for c in examples},
+                             {"[row()]", "[column()]", "1 / 0"})
+        good = protocol(rows())
+        for bad in ("", good + "0\n", good.replace("1\n32\n", "2\n32\n", 1)):
             with self.assertRaises(ValueError):
                 decode(bad)
-if __name__=="__main__":
+
+    def test_reject_mislabeled_or_missing_inputs(self):
+        malformed = rows()
+        malformed[7] = (*malformed[7][:-1], 3)
+        with self.assertRaisesRegex(ValueError, "index"):
+            decode(protocol(malformed))
+        incomplete = rows()
+        incomplete[8] = incomplete[24] = incomplete[0]
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            decode(protocol(incomplete))
+
+
+if __name__ == "__main__":
     unittest.main()

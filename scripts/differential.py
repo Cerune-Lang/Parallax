@@ -73,7 +73,7 @@ def execution_routes(verify_ssa):
     return routes
 
 
-def check_case(binary, case, spec, timeout, verify_ssa):
+def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False):
     routes = execution_routes(verify_ssa)
     if verify_ssa:
         span = stop_span(case.read_bytes(), spec)
@@ -99,7 +99,8 @@ def check_case(binary, case, spec, timeout, verify_ssa):
                     reference = records
                 elif records != reference:
                     raise ValueError("event history differs from run")
-            print(f"PASS {case.name} [{label}]")
+            if not quiet:
+                print(f"PASS {case.name} [{label}]")
         except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
             failures += 1
             print(f"FAIL {case.name} [{label}]: {exc}", file=sys.stderr)
