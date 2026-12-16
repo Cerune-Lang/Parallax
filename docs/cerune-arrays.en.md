@@ -29,3 +29,7 @@ The [checker](../scripts/cerune_arrays.py) reuses the same inputs for eight writ
 By default the checker runs HIR, MIR and VM. With `--with-ssa` it also runs the original SSA and four individual optimizations. All eight variants compare results with and without tracing, event histories, reported node IDs and the UTF-8 byte range of the expected expression.
 
 Tested on Windows with [Cerune 99d52ce8](https://github.com/Cerune-Lang/Cerune/commit/99d52ce84941135dfbeea070dd3ebeb955aa57e2). Follow the [reporting instructions](../SECURITY.md) to investigate unpublished discrepancies privately.
+
+## Replay fixed arrays
+
+Add `--verify-images` to run the 60 cases and then reuse the 20 one-dimensional fixed array inputs. Print the three original elements and then the three copied elements, one per line. Printing a whole array requires a helper that the image formats cannot yet save. The writes and indices stay the same. Compare these per-element programs on all selected source routes and both saved images. An invalid index must still stop the program before division by zero on the right-hand side.

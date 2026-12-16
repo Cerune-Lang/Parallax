@@ -6,7 +6,7 @@
 python3 scripts/cerune_calls.py --with-ssa --verify-images --binary /path/to/cerune
 ```
 
-For 16 of the 20 call cases, each saved image must preserve argument order and stop sites. Two array-copy cases and two string concatenations check the result on source runs and the reason each builder refuses the program.
+For 18 of the 20 call cases, including array copies, both saved images must preserve argument order and stop sites. The two string concatenation cases check the source results and require both builders to report the reason in `image_error` and leave no file.
 
 Both versions of `add(first(x), second(0))` print the same text and number before division by zero. The call order and byte range identify the last expression evaluated.
 

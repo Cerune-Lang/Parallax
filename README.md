@@ -23,9 +23,9 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | 上記に元の SSA と、定数畳み込み・コピー除去・定数伝播と分岐の簡約・ループ外への移動を1種類ずつ適用した SSA を追加。8通りで記録の有無とイベント列を照合 |
 | `--verify-images` | 通常の3通りと保存した IR・VM で、出力、診断、記録の有無、イベント列を照合。`--verify-ssa` を併用すると8通りと保存した2通りを比較 |
 
-[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/6ab3146ba9cb7d7e7f99824d94b8f981b8e24169)で、10例中9例を IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/052cbbc8c9207d2a163fb3110a56d878dc602ed6)で、10例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
 
-[配列の例](cases/array_out_of_bounds.json)では、通常実行は `before` と表示した後に `values[1]` で止まります。保存時は配列型に未対応のため、`image_error` に記した理由で終了コード 1 を返し、標準出力が空で、ファイルが作られないことを調べます。配列の保存に対応したら、この項目を削除して再実行時の停止位置も検査します。
+[配列の例](cases/array_out_of_bounds.json)では、通常実行と保存した IR・VM のすべてで、`before` の直後に `values[1]` で停止することを確かめます。添字の位置、停止理由、それまでの出力のどれかが違うと失敗です。
 
 `cases/` の各 `.ceru` に、正常終了時の出力を記した `.expected` または結果を指定した `.json` を置きます。停止例では `kind` を `failure` とし、`code` と停止前の `stdout` を書きます。
 

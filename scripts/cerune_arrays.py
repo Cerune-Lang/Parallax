@@ -22,6 +22,7 @@ class ArrayCase:
     values: tuple
     replacement: int
     index: int
+    print_elements: bool = False
 
     def source(self):
         a, b, c = self.values
@@ -33,10 +34,13 @@ class ArrayCase:
             target = "saved" if self.mode == 1 else "original"
             value = "1 / 0" if self.mode == 7 else str(self.replacement)
             operation = f"{target}[{self.index}] = {value};"
+        output = ["print(original);", "print(saved);"]
+        if self.print_elements:
+            output = [f"print({name}[{i}]);" for name in ("original", "saved") for i in range(3)]
         return "\n".join([
             f"mut original: {ty} = {init};",
             f"mut saved: {ty} = original;",
-            'print("begin");', operation, "print(original);", "print(saved);", 'print("end");', "",
+            'print("begin");', operation, *output, 'print("end");', "",
         ])
 
     def oracle(self):
@@ -56,7 +60,11 @@ class ArrayCase:
             saved[self.index] = self.replacement
         else:
             original[self.index] = self.replacement
-        return {"kind": "success", "stdout": f"{stdout}{original}\n{saved}\nend\n"}
+        if self.print_elements:
+            stdout += "".join(f"{value}\n" for value in original + saved)
+        else:
+            stdout += f"{original}\n{saved}\n"
+        return {"kind": "success", "stdout": stdout + "end\n"}
 
 
 @dataclass(frozen=True)
@@ -100,6 +108,12 @@ def expand(cases):
             yield MatrixWrite(case.kind, case.values, 0, case.index)
 
 
+def fixed_replays(cases):
+    """Keep the same writes and stop sites, with scalar output supported by both loaders."""
+    return [replace(case, print_elements=True) for case in cases
+            if isinstance(case, ArrayCase) and case.kind == 0]
+
+
 def decode(text):
     try:
         values = [int(line) for line in text.splitlines()]
@@ -133,6 +147,8 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_arrays.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Compare the eight routes and trace-v1 sites")
+    parser.add_argument("--verify-images", action="store_true",
+                        help="Also replay one-dimensional fixed arrays with per-element output")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -143,7 +159,11 @@ def main():
         if output.returncode or output.stderr:
             raise ValueError(f"generator failure: {output.stderr[:300]!r}")
         cases = list(expand(decode(output.stdout.decode("utf-8"))))
-        return check_generated(binary, cases, "array", args.with_ssa)
+        status = check_generated(binary, cases, "array", args.with_ssa)
+        if args.verify_images:
+            status |= check_generated(binary, fixed_replays(cases), "array-elements",
+                                      args.with_ssa, verify_images=True)
+        return status
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"FAIL array generator: {exc}", file=sys.stderr)
         return 1

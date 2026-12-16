@@ -73,9 +73,7 @@ class CallCase:
         elif self.mode == 2: output = f"{a}\n{b}\n{a + b}\n"
         elif self.mode == 3:
             output = f"91\n{a}\n" if b == 0 else f"91\n92\n{a + b}\n"
-        elif self.mode == 4:
-            return {"kind": "success", "stdout": f"{a}\n{a + 3}\n{b}\n",
-                    "image_error": "unsupported scalar type"}
+        elif self.mode == 4: output = f"{a}\n{a + 3}\n{b}\n"
         elif self.mode == 5:
             return {"kind": "success", "stdout": f"{a}\ncall!\n",
                     "image_error": "unsupported statement"}

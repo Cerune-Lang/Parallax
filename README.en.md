@@ -23,9 +23,9 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
-[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/6ab3146ba9cb7d7e7f99824d94b8f981b8e24169) can save nine of the ten cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/052cbbc8c9207d2a163fb3110a56d878dc602ed6) can save all ten cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
 
-The [array case](cases/array_out_of_bounds.json) prints `before` and stops at `values[1]` on source runs. Both builders currently reject the array type. The test requires exit code 1, the exact reason recorded in `image_error`, empty stdout and no output file. When images support arrays, remove that field to verify the stop site on replay too.
+The [array case](cases/array_out_of_bounds.json) must print `before` and stop at `values[1]` on every source route and both saved programs. A different stop site, reason or prior output fails the test.
 
 Pair each `.ceru` in `cases/` with an `.expected` file for successful stdout or a `.json` result. For a stop, use `kind` set to `failure`, the expected `code` and the `stdout` produced before the stop.
 
