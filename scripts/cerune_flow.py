@@ -47,6 +47,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_flow.ceru"))
+    parser.add_argument("--with-ssa", action="store_true", help="Include SSA and each optimization pass")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -69,7 +70,7 @@ def main():
             scratch = Path(temp) / "case.ceru"
             failures = 0
             for i, case in enumerate(cases):
-                mismatch = assess(case, binary, scratch, 3)
+                mismatch = assess(case, binary, scratch, 3, args.with_ssa)
                 if mismatch:
                     failures += 1
                     print(f"FAIL Cerune-generated flow case #{i}: {mismatch}", file=sys.stderr)

@@ -42,15 +42,15 @@ jobs:
       - name: Deterministic arithmetic campaign
         run: python3 parallax/scripts/seeded.py --binary cerune/target/debug/cerune --corpus parallax/corpus/seeds.json --count 4 --budget 8 --with-ssa --out-dir parallax/.parallax-findings
       - name: Bounded expression-tree campaign
-        run: python3 parallax/scripts/expressions.py --binary cerune/target/debug/cerune --corpus parallax/corpus/seeds.json --count 3 --depth 2 --budget 8 --out-dir parallax/.parallax-findings/expressions
+        run: python3 parallax/scripts/expressions.py --with-ssa --binary cerune/target/debug/cerune --corpus parallax/corpus/seeds.json --count 3 --depth 2 --budget 8 --out-dir parallax/.parallax-findings/expressions
       - name: Bounded control-flow campaign
-        run: python3 parallax/scripts/control_flow.py --binary cerune/target/debug/cerune --corpus parallax/corpus/seeds.json --count 4 --depth 2 --budget 8 --out-dir parallax/.parallax-findings/flow
+        run: python3 parallax/scripts/control_flow.py --with-ssa --binary cerune/target/debug/cerune --corpus parallax/corpus/seeds.json --count 4 --depth 2 --budget 8 --out-dir parallax/.parallax-findings/flow
       - name: Cerune-generated arithmetic inputs
         run: python3 parallax/scripts/cerune_generator.py --binary cerune/target/debug/cerune --generator parallax/cerune/generate.ceru
       - name: Cerune-generated nested arithmetic
-        run: python3 parallax/scripts/cerune_nested.py --binary cerune/target/debug/cerune --generator parallax/cerune/generate_nested.ceru
+        run: python3 parallax/scripts/cerune_nested.py --with-ssa --binary cerune/target/debug/cerune --generator parallax/cerune/generate_nested.ceru
       - name: Cerune-generated short-circuit cases
-        run: python3 parallax/scripts/cerune_flow.py --binary cerune/target/debug/cerune --generator parallax/cerune/generate_flow.ceru
+        run: python3 parallax/scripts/cerune_flow.py --with-ssa --binary cerune/target/debug/cerune --generator parallax/cerune/generate_flow.ceru
       - name: Cerune-generated stateful loops
         run: python3 parallax/scripts/cerune_loops.py --binary cerune/target/debug/cerune --generator parallax/cerune/generate_loops.ceru
       - name: Cerune-generated array semantics

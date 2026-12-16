@@ -27,6 +27,20 @@ class ExpressionTests(unittest.TestCase):
         case = ExpressionCase(Binary("/", Leaf(MIN_I32), Leaf(-1)))
         self.assertEqual(case.oracle()["code"], "division-overflow")
 
+    def test_same_division_twice_reports_the_first_occurrence(self):
+        bad = Binary("/", Leaf(3), Leaf(0))
+        both = ExpressionCase(Binary("+", bad, bad))
+        self.assertEqual(both.oracle()["expression"], "(v0 / v1)")
+        right = ExpressionCase(Binary("+", Binary("*", Leaf(0), Leaf(2)), bad))
+        self.assertEqual(right.oracle()["expression"], "(v2 / v3)")
+
+    def test_parent_stops_after_both_children_return(self):
+        tree = Binary("/", Binary("+", Leaf(1), Leaf(2)), Binary("-", Leaf(3), Leaf(3)))
+        self.assertEqual(ExpressionCase(tree).oracle(), {
+            "kind": "failure", "code": "division-by-zero", "stdout": "",
+            "expression": "((v0 + v1) / (v2 - v3))"
+        })
+
     def test_reduction_keeps_oracle_and_signature(self):
         original = ExpressionCase(Binary("+", Binary("*", Leaf(42), Leaf(10)), Leaf(30)))
         fingerprint = (("run", "oracle-mismatch"),)

@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import random
 import sys
+import tempfile
 
 from seeded import (
     EDGES, MAX_I32, MIN_I32, OPS, assess, load_seeds, simpler_values,
@@ -32,17 +33,20 @@ Expr = Leaf | Binary
 
 
 class Trap(Exception):
-    def __init__(self, code):
+    def __init__(self, code, expr, first_index):
         super().__init__(code)
         self.code = code
+        self.expression = render(expr, first_index)[0]
 
 
-def evaluate(expr):
+def evaluate(expr, first_index=0):
     """Check every intermediate operation in left-to-right evaluation order."""
     if isinstance(expr, Leaf):
         return expr.value
-    a = evaluate(expr.left)
-    b = evaluate(expr.right)
+    a = evaluate(expr.left, first_index)
+    # The renderer numbers each occurrence, even when two operands share a subtree.
+    right_index = render(expr.left, first_index)[2]
+    b = evaluate(expr.right, right_index)
     if expr.op == "+":
         value = a + b
     elif expr.op == "-":
@@ -51,15 +55,15 @@ def evaluate(expr):
         value = a * b
     elif expr.op == "/":
         if b == 0:
-            raise Trap("division-by-zero")
+            raise Trap("division-by-zero", expr, first_index)
         if a == MIN_I32 and b == -1:
-            raise Trap("division-overflow")
+            raise Trap("division-overflow", expr, first_index)
         quotient = abs(a) // abs(b)
         value = -quotient if (a < 0) != (b < 0) else quotient
     else:
         raise ValueError(f"unknown operation: {expr.op}")
     if value < MIN_I32 or value > MAX_I32:
-        raise Trap("integer-overflow")
+        raise Trap("integer-overflow", expr, first_index)
     return value
 
 
@@ -89,7 +93,8 @@ class ExpressionCase:
         try:
             return {"kind": "success", "stdout": f"{evaluate(self.tree)}\n"}
         except Trap as error:
-            return {"kind": "failure", "code": error.code, "stdout": ""}
+            return {"kind": "failure", "code": error.code, "stdout": "",
+                    "expression": error.expression}
 
 
 def generate(seed, count, depth):
@@ -173,6 +178,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, action="append")
     parser.add_argument("--count", type=int, default=16)
     parser.add_argument("--depth", type=int, default=3)
+    parser.add_argument("--with-ssa", action="store_true", help="Include SSA and each optimization pass")
     parser.add_argument("--timeout", type=int, default=3)
     parser.add_argument("--budget", type=int, default=64)
     parser.add_argument("--out-dir", type=Path, default=Path(".parallax-findings/expressions"))
@@ -188,20 +194,20 @@ def main(argv=None):
         parser.error("binary does not exist")
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    scratch = args.out_dir / "current.ceru"
     failures = 0
     checked = 0
-    try:
+    with tempfile.TemporaryDirectory(dir=args.out_dir) as temporary:
+        scratch = Path(temporary) / "current.ceru"
         for seed in seeds:
             for index, case in enumerate(generate(seed, args.count, args.depth)):
                 checked += 1
-                fingerprint = assess(case, binary, scratch, args.timeout)
+                fingerprint = assess(case, binary, scratch, args.timeout, args.with_ssa)
                 if not fingerprint:
                     continue
                 failures += 1
                 small, attempts = minimize(
                     case, fingerprint,
-                    lambda candidate: assess(candidate, binary, scratch, args.timeout),
+                    lambda candidate: assess(candidate, binary, scratch, args.timeout, args.with_ssa),
                     args.budget,
                 )
                 folder = args.out_dir / f"finding-{failures:04d}"
@@ -214,8 +220,6 @@ def main(argv=None):
                     "reduction_probes": attempts
                 }, indent=2) + "\n", encoding="utf-8")
                 print(f"Potential discrepancy retained locally in {folder}; review privately.", file=sys.stderr)
-    finally:
-        scratch.unlink(missing_ok=True)
     print(f"Checked {checked} expression trees; findings: {failures}")
     return int(failures != 0)
 

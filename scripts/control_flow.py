@@ -10,9 +10,10 @@ import json
 from pathlib import Path
 import random
 import sys
+import tempfile
 
 from expressions import Binary, Leaf, Trap, evaluate as eval_integer, render as render_integer
-from seeded import EDGES, assess, load_seeds, simpler_values
+from seeded import EDGES, assess, load_seeds
 
 
 @dataclass(frozen=True)
@@ -43,12 +44,13 @@ COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
 LOGICALS = ("&&", "||")
 
 
-def eval_bool(expr):
+def eval_bool(expr, first_index=0):
     if isinstance(expr, BoolLiteral):
         return expr.value
     if isinstance(expr, Comparison):
-        a = eval_integer(expr.left)
-        b = eval_integer(expr.right)
+        a = eval_integer(expr.left, first_index)
+        right_index = render_integer(expr.left, first_index)[2]
+        b = eval_integer(expr.right, right_index)
         if expr.op == "==":
             return a == b
         if expr.op == "!=":
@@ -63,14 +65,16 @@ def eval_bool(expr):
             return a >= b
         raise ValueError("unsupported comparison")
     if isinstance(expr, Negation):
-        return not eval_bool(expr.operand)
+        return not eval_bool(expr.operand, first_index)
     if isinstance(expr, Logical):
-        left = eval_bool(expr.left)
-        if expr.op == "&&":
-            return left and eval_bool(expr.right)
-        if expr.op == "||":
-            return left or eval_bool(expr.right)
-        raise ValueError("unsupported logical operator")
+        if expr.op not in LOGICALS:
+            raise ValueError("unsupported logical operator")
+        left = eval_bool(expr.left, first_index)
+        if (expr.op == "&&" and not left) or (expr.op == "||" and left):
+            return left
+        # A skipped part of the left subtree still occupies variable names.
+        right_index = render_bool(expr.left, first_index)[2]
+        return eval_bool(expr.right, right_index)
     raise TypeError("unsupported boolean node")
 
 
@@ -118,7 +122,8 @@ class FlowCase:
         try:
             branch = "then" if eval_bool(self.condition) else "else"
         except Trap as error:
-            return {"kind": "failure", "code": error.code, "stdout": stdout}
+            return {"kind": "failure", "code": error.code, "stdout": stdout,
+                    "expression": error.expression}
         return {"kind": "success", "stdout": stdout + branch + "\nend\n"}
 
 
@@ -225,6 +230,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, action="append")
     parser.add_argument("--count", type=int, default=12)
     parser.add_argument("--depth", type=int, default=2)
+    parser.add_argument("--with-ssa", action="store_true", help="Include SSA and each optimization pass")
     parser.add_argument("--timeout", type=int, default=3)
     parser.add_argument("--budget", type=int, default=48)
     parser.add_argument("--out-dir", type=Path, default=Path(".parallax-findings/flow"))
@@ -239,19 +245,19 @@ def main(argv=None):
     if not binary.is_file():
         parser.error("binary does not exist")
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    scratch = args.out_dir / "current.ceru"
     count, findings = 0, 0
-    try:
+    with tempfile.TemporaryDirectory(dir=args.out_dir) as temporary:
+        scratch = Path(temporary) / "current.ceru"
         for seed in seeds:
             for index, case in enumerate(generate(seed, args.count, args.depth)):
                 count += 1
-                fingerprint = assess(case, binary, scratch, args.timeout)
+                fingerprint = assess(case, binary, scratch, args.timeout, args.with_ssa)
                 if not fingerprint:
                     continue
                 findings += 1
                 small, attempts = minimize(
                     case, fingerprint,
-                    lambda candidate: assess(candidate, binary, scratch, args.timeout),
+                    lambda candidate: assess(candidate, binary, scratch, args.timeout, args.with_ssa),
                     args.budget,
                 )
                 folder = args.out_dir / f"finding-{findings:04d}"
@@ -264,8 +270,6 @@ def main(argv=None):
                     "reduction_probes": attempts,
                 }, indent=2) + "\n", encoding="utf-8")
                 print(f"Possible discrepancy retained locally in {folder}; investigate privately.", file=sys.stderr)
-    finally:
-        scratch.unlink(missing_ok=True)
     print(f"Checked {count} branching cases; findings: {findings}")
     return int(findings > 0)
 

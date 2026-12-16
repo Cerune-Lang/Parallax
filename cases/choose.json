@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "integer-overflow",
+  "stdout": "129\n130\n255\n",
+  "expression": "value + 2"
+}

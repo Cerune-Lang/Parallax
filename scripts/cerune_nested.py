@@ -52,6 +52,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_nested.ceru"))
+    parser.add_argument("--with-ssa", action="store_true", help="Include SSA and each optimization pass")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -62,7 +63,7 @@ def main():
             scratch = Path(temporary) / "current.ceru"
             failures = 0
             for index, case in enumerate(cases):
-                fingerprint = assess(case, binary, scratch, 3)
+                fingerprint = assess(case, binary, scratch, 3, args.with_ssa)
                 if fingerprint:
                     print(f"FAIL generated case {index}: {fingerprint}", file=sys.stderr)
                     failures += 1
