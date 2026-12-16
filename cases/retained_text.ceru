@@ -1,0 +1,5 @@
+mut first: string = concat("a", "桜");
+saved: = first;
+first = "a桜!";
+print(first);
+print(saved[4]);

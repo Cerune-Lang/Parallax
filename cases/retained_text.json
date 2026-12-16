@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "integer-conversion-out-of-range",
+  "stdout": "a桜!\n",
+  "expression": "saved[4]"
+}

@@ -22,8 +22,6 @@ class CallProtocolTests(unittest.TestCase):
         expected=("1\n","2\n","3\n-2\n1\n","91\n3\n","3\n6\n-2\n","3\ncall!\n","88\n")
         for case, stdout in zip(cases[:7],expected):
             spec = {"kind": "success", "stdout": stdout}
-            if case.mode == 5:
-                spec["image_error"] = "unsupported statement"
             self.assertEqual(case.oracle(), spec)
         self.assertEqual(cases[7].oracle(),{
             "kind": "failure", "code": "division-by-zero", "stdout": "3\n",
