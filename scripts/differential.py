@@ -48,6 +48,14 @@ def check_history(result, records, spec, span):
             raise ValueError("invalid trace sequence")
         if event["event"] == "stop":
             stops.append(event)
+    if "calls" in spec:
+        calls = [e.get("function") for e in records if e.get("event") == "call"]
+        if calls != spec["calls"]:
+            raise ValueError("unexpected call order before the stop")
+    if "branches" in spec:
+        taken = [e.get("taken") for e in records if e.get("event") == "branch"]
+        if any(type(flag) is not bool for flag in taken) or taken != spec["branches"]:
+            raise ValueError("unexpected branch decisions")
     if span is None:
         if stops:
             raise ValueError("unexpected stop on success")
@@ -65,16 +73,17 @@ def check_history(result, records, spec, span):
         raise ValueError("runtime-v1 and trace-v1 disagree")
 
 
-def execution_routes(verify_ssa):
+def execution_routes(verify_ssa, *, include_ssa=False):
     routes = [(name, ()) for name in ROUTES]
+    if verify_ssa or include_ssa:
+        routes.insert(2, ("run-mir", ("--ssa",)))
     if verify_ssa:
-        routes.append(("run-mir", ("--ssa",)))
         routes.extend(("run-mir", ("--ssa", "--pass", name)) for name in PASSES)
     return routes
 
 
-def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False):
-    routes = execution_routes(verify_ssa)
+def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_ssa=False):
+    routes = execution_routes(verify_ssa, include_ssa=include_ssa)
     if verify_ssa:
         span = stop_span(case.read_bytes(), spec)
     reference = None
@@ -105,6 +114,19 @@ def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False):
             failures += 1
             print(f"FAIL {case.name} [{label}]: {exc}", file=sys.stderr)
     return failures
+
+
+def check_generated(binary, cases, name, verify_ssa, *, include_ssa=False):
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix=f"parallax-{name}-") as tmp:
+        for i, case in enumerate(cases):
+            path = Path(tmp) / f"{name}-{i}.ceru"
+            path.write_text(case.source(), encoding="utf-8")
+            if check_case(binary, path, case.oracle(), 3, verify_ssa, quiet=True, include_ssa=include_ssa):
+                failures += 1
+    routes = execution_routes(verify_ssa, include_ssa=include_ssa)
+    print(f"Checked {len(cases)} {name} cases across {len(routes)} routes; discrepancies: {failures}")
+    return int(failures != 0)
 
 
 def execute(args, timeout):

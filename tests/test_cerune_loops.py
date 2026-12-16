@@ -2,7 +2,8 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from cerune_loops import COUNT, LoopCase, decode
+from cerune_loops import COUNT, LoopCase, NestedLoop, decode
+from differential import check_history, stop_span
 
 
 def protocol(rows):
@@ -16,7 +17,34 @@ class LoopModelTests(unittest.TestCase):
 
     def test_multiply_overflow_has_prior_output(self):
         self.assertEqual(LoopCase(1, 1073741824, 2, 3, 1).oracle(),
-                         {"kind": "failure", "code": "integer-overflow", "stdout": "begin\n"})
+                         {"kind": "failure", "code": "integer-overflow",
+                          "expression": "value * step", "stdout": "begin\n"})
+
+    def test_alternating_overflow_site_and_prior_values(self):
+        for start, text, printed in [(1073741822, "value * step", "1073741824\n"),
+                                     (1073741821, "value + step", "1073741823\n2147483646\n")]:
+            case = LoopCase(4, start, 2, 3, 1)
+            spec = case.oracle()
+            self.assertEqual(spec["stdout"], "begin\n" + printed)
+            source = case.source().encode()
+            lo, hi = stop_span(source, spec)
+            self.assertEqual(source[lo:hi], text.encode())
+
+    def test_inner_control_keeps_the_outer_iteration(self):
+        self.assertEqual(NestedLoop(0).oracle()["stdout"], "1\n2\n2\n")
+        self.assertEqual(NestedLoop(253).oracle()["stdout"], "1\n2\n255\n")
+        for value, rounds, output in [(254, 2, "1\n2\n"), (255, 1, "1\n")]:
+            spec = NestedLoop(value).oracle()
+            self.assertEqual(spec["stdout"], output)
+            self.assertEqual(spec["branches"], [True, False] * rounds)
+            self.assertEqual(spec["expression"], "value + 1")
+
+    def test_missing_inner_iteration_is_detected_even_if_routes_agree(self):
+        events = [{"schema": "trace-v1", "event": "branch", "seq": i, "taken": flag}
+                  for i, flag in enumerate([True, False], 1)]
+        events.append({"schema": "trace-v1", "event": "end", "status": "complete"})
+        with self.assertRaisesRegex(ValueError, "branch decisions"):
+            check_history(None, events, NestedLoop(0).oracle(), None)
 
     def test_continue_advances_index(self):
         self.assertEqual(LoopCase(2, 1, 3, 5, 1).oracle()["stdout"],

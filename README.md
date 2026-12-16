@@ -28,6 +28,6 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 
 [配列代入の60例](docs/cerune-arrays.md)では、行・列・右辺のうち、停止前にどの関数が呼ばれたかを確かめます。
 
-[固定シードの四則演算・入れ子の式・条件分岐](docs/seeded-testing.md)では、停止位置のずれを保ったまま数値を小さくして再現例を探せます。[Cerune で関数呼出しを生成する試験](docs/cerune-calls.md)もあります。生成先の網羅と安全性の評価は今後の課題です。
+[固定シードの四則演算・入れ子の式・条件分岐](docs/seeded-testing.md)では、停止位置のずれを保ったまま数値を小さくして再現例を探せます。[関数20例](docs/cerune-calls.md)ではどの引数で止まったか、[ループ36例](docs/cerune-stateful-loops.md)では何回目の反復で止まったかを確かめます。生成先の網羅と安全性の評価は今後の課題です。
 
 投稿は [CONTRIBUTING.md](CONTRIBUTING.md) と [SECURITY.md](SECURITY.md) に従ってください。再現例の研究は [Fracta](https://github.com/Cerune-Lang/Fracta) と分担します。ライセンスは未決定です。

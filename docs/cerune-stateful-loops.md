@@ -1,23 +1,21 @@
-# Cerune-authored stateful loop testing / Ceruneによる状態遷移テスト
+# どの反復で止まったか
 
-`cerune/generate_loops.ceru` deterministically emits **30 typed, bounded loop specifications** without host filesystem or subprocess APIs. `scripts/cerune_loops.py` validates this protocol, emits test programs with mutable `i32` variables, and independently computes every intermediate value and stdout line in Python. It then compares the expected result with Cerune's IR, MIR and VM execution routes.
-
-## Supported transition modes
-
-- `0`: checked addition in a `while` loop
-- `1`: checked multiplication
-- `2`: `continue` skips even iterations but still advances the index
-- `3`: `break` before updating at the chosen iteration
-- `4`: alternating addition and multiplication
-
-The fixed corpus includes zero iterations, an overflow with partial stdout, finite loops, `continue`, `break`, and state traces. Runtime failures are not treated as successes merely because the process exits nonzero: the harness checks the exact structured diagnostic code, status and prior stdout.
+[English](cerune-stateful-loops.en.md) · [生成器](../cerune/generate_loops.ceru) · [検査プログラム](../scripts/cerune_loops.py)
 
 ```sh
-python3 scripts/cerune_loops.py --binary /path/to/cerune --generator cerune/generate_loops.ceru
+python3 scripts/cerune_loops.py --with-ssa --binary /path/to/cerune
 ```
 
-Protocol v1: `1` followed by `30`, then five decimal lines per case: mode, starting `i32`, step `i32`, rounds `i64` (0–8), stop `i64` (1–9).
+外側のループは 1、2 の順に番号を出力します。内側では最初に `continue`、次に `value + 1` と `break` を実行します。入力 254 と 255 では同じ加算式で止まるため、停止前に出力した番号と `inner < 2` の結果を調べます。
 
-The independent Python oracle and process isolation remain intentionally outside Cerune. Cases are deterministic, not coverage-guided fuzzing. A discrepancy should be investigated privately according to `SECURITY.md`; never automatically publish unpatched findings.
+| 初期値 | 出力順 | 条件の判定順 | 結果 |
+| --- | --- | --- | --- |
+| 0・253 | 1 → 2 → 最終値 | 真 → 偽 → 真 → 偽 | 2・255 |
+| 254 | 1 → 2 | 真 → 偽 → 真 → 偽 | 2 回目に桁あふれ |
+| 255 | 1 | 真 → 偽 | 1 回目に桁あふれ |
 
-日本語: 可変変数の更新、反復回数、`continue`・`break`、途中までの標準出力と算術停止を比較します。Pythonの独立オラクルとプロセス管理を維持しつつ、Ceruneが生成するケースの範囲を広げるdogfoodingです。
+## 36 例の作り方
+
+Cerune の生成器は版番号 1、件数 30、続いて各例のモード、初期値と増分（`i32`）、反復数（0〜8）、停止回（1〜9）を整数で 1 行ずつ出力します。モード 0 は加算、1 は乗算、2 は偶数回を飛ばす操作、3 は更新前の中断、4 は加算と乗算の交互実行です。
+
+Python で各回の値と出力を計算します。30 例に、交互実行で乗算と加算がそれぞれあふれる 2 例と、表の入れ子 4 例を加えます。通常は HIR・MIR・VM で終了コード、出力、停止理由を検査します。`--with-ssa` では [8 通り](../README.md)で記録の有無、イベント列、停止式を検査します。安全性に関わる差異は [報告手順](../SECURITY.md) に沿って扱います。

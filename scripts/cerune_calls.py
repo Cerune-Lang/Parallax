@@ -6,12 +6,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
-from differential import DIAGNOSTIC, compare_result
+
+from differential import check_generated
 
 COUNT = 16
-ROUTES = (("IR", ("run",)), ("MIR", ("run-mir",)),
-          ("SSA", ("run-mir", "--ssa")), ("VM", ("run-vm",)))
 DECIMAL = re.compile(r"-?(?:0|[1-9][0-9]*)\Z")
 
 @dataclass(frozen=True)
@@ -58,6 +56,14 @@ class CallCase:
             return ("fn seen(value: i64) -> i64 { print(value); return value; }\n"
                     "fn add(left: i64, right: i64) -> i64 { return left + right; }\n"
                     f"print(add(seen({a}), seen(1 / 0)));\n")
+        if self.mode in (8, 9):
+            # Both stops have the same code and prior output. Their byte spans differ.
+            left = 0 if self.mode == 8 else 1
+            return ("// 引数は左から評価する。\n"
+                    "fn first(n: i64) -> i64 { return 11 / n; }\n"
+                    "fn second(n: i64) -> i64 { return 22 / n; }\n"
+                    "fn add(x: i64, y: i64) -> i64 { return x + y; }\n"
+                    f'print("開始");\nprint({a});\nprint(add(first({left}), second(0)));\n')
         raise ValueError("unknown mode")
 
     def oracle(self):
@@ -71,7 +77,12 @@ class CallCase:
         elif self.mode == 5: output = f"{a}\ncall!\n"
         elif self.mode == 6: output = "88\n" if b == 0 else f"{a}\n88\n"
         elif self.mode == 7:
-            return {"kind":"failure", "code":"division-by-zero", "stdout":f"{a}\n"}
+            return {"kind": "failure", "code": "division-by-zero", "stdout": f"{a}\n",
+                    "expression": "1 / 0", "calls": ["seen"]}
+        elif self.mode in (8, 9):
+            return {"kind": "failure", "code": "division-by-zero", "stdout": f"開始\n{a}\n",
+                    "expression": "11 / n" if self.mode == 8 else "22 / n",
+                    "calls": ["first"] if self.mode == 8 else ["first", "second"]}
         else: raise ValueError("unknown mode")
         return {"kind":"success", "stdout":output}
 
@@ -97,29 +108,19 @@ def decode(text):
             raise ValueError("missing early return branch")
     return cases
 
-def assess(case, binary, path, timeout=3):
-    path.write_text(case.source(), encoding="utf-8")
-    expected = case.oracle()
-    signatures, failures = [], []
-    for label, route in ROUTES:
-        cmd = [str(binary),route[0],str(path),*route[1:],"--diagnostic-format","runtime-v1"]
-        try:
-            result = subprocess.run(cmd, stdin=subprocess.DEVNULL,
-                                    capture_output=True, timeout=timeout, check=False)
-        except (OSError,subprocess.TimeoutExpired) as exc:
-            failures.append((label,type(exc).__name__))
-            continue
-        signatures.append((result.returncode,result.stdout,tuple(DIAGNOSTIC.findall(result.stderr))))
-        if not compare_result(result, expected):
-            failures.append((label,"oracle-mismatch"))
-    if len(signatures) == len(ROUTES) and len(set(signatures)) != 1:
-        failures.append(("routes","disagreement"))
-    return tuple(failures)
+def expand(cases):
+    for case in cases:
+        yield case
+        if case.mode == 7:
+            for mode in (8, 9):
+                yield CallCase(mode, case.a, case.b)
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary",type=Path,required=True)
     parser.add_argument("--generator",type=Path,default=Path("cerune/generate_calls.ceru"))
+    parser.add_argument("--with-ssa", action="store_true", help="Compare eight routes, calls and stop sites")
     args = parser.parse_args(argv)
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -130,16 +131,7 @@ def main(argv=None):
         if result.returncode or result.stderr:
             raise ValueError(f"generator failed: {result.stderr[:400]!r}")
         cases = decode(result.stdout.decode("utf-8"))
-        failures = 0
-        with tempfile.TemporaryDirectory(prefix="parallax-calls-") as tmp:
-            path = Path(tmp)/"case.ceru"
-            for i, case in enumerate(cases):
-                mismatch = assess(case,binary,path)
-                if mismatch:
-                    failures += 1
-                    print(f"FAIL call #{i}: {mismatch}",file=sys.stderr)
-        print(f"Checked {len(cases)} function-call cases across {len(ROUTES)} routes; discrepancies: {failures}")
-        return int(failures != 0)
+        return check_generated(binary, list(expand(cases)), "call", args.with_ssa, include_ssa=True)
     except (OSError,ValueError,UnicodeError,subprocess.TimeoutExpired) as exc:
         print(f"FAIL function-call generator: {exc}",file=sys.stderr)
         return 1

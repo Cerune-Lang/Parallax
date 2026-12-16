@@ -5,9 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 
-from seeded import assess
+from differential import check_generated
 
 COUNT = 30
 MIN_I32, MAX_I32 = -(2 ** 31), 2 ** 31 - 1
@@ -53,16 +52,48 @@ class LoopCase:
                 break
             if self.mode == 2 and i % 2 == 0:
                 continue
-            result = value * self.step if (
-                self.mode == 1 or (self.mode == 4 and i % 2 == 1)
-            ) else value + self.step
+            multiply = self.mode == 1 or (self.mode == 4 and i % 2 == 1)
+            result = value * self.step if multiply else value + self.step
             if result < MIN_I32 or result > MAX_I32:
                 return {"kind": "failure", "code": "integer-overflow",
+                        "expression": "value * step" if multiply else "value + step",
                         "stdout": "\n".join(output) + "\n"}
             value = result
             output.append(str(value))
         output.extend(("end", str(value)))
         return {"kind": "success", "stdout": "\n".join(output) + "\n"}
+
+
+@dataclass(frozen=True)
+class NestedLoop:
+    start: int
+
+    def source(self):
+        return f"""mut value: u8 = {self.start};
+mut outer: u8 = 0;
+while outer < 2 {{
+    outer = outer + 1;
+    print(outer);
+    mut inner: u8 = 0;
+    while inner < 3 {{
+        inner = inner + 1;
+        if inner < 2 {{ continue; }}
+        value = value + 1;
+        break;
+    }}
+}}
+print(value);
+"""
+
+    def oracle(self):
+        # One addition per outer iteration. A failed addition precedes the break.
+        entered = 1 if self.start == 255 else 2
+        prefix = "1\n" if entered == 1 else "1\n2\n"
+        branches = [True, False] * entered
+        if self.start >= 254:
+            return {"kind": "failure", "code": "integer-overflow", "expression": "value + 1",
+                    "stdout": prefix, "branches": branches}
+        return {"kind": "success", "stdout": f"{prefix}{self.start + 2}\n", "branches": branches}
 
 
 def decode(text):
@@ -91,6 +122,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_loops.ceru"))
+    parser.add_argument("--with-ssa", action="store_true", help="Compare eight routes, branches and stop sites")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -108,16 +140,9 @@ def main():
             raise ValueError("missing overflow coverage")
         if not any(case.rounds == 0 for case in cases):
             raise ValueError("missing zero-iteration coverage")
-        failures = 0
-        with tempfile.TemporaryDirectory(prefix="parallax-loops-") as tmp:
-            scratch = Path(tmp) / "case.ceru"
-            for i, case in enumerate(cases):
-                difference = assess(case, binary, scratch, 3)
-                if difference:
-                    failures += 1
-                    print(f"FAIL stateful loop #{i}: {difference}", file=sys.stderr)
-        print(f"Checked {len(cases)} Cerune-generated stateful loops; discrepancies: {failures}")
-        return int(failures != 0)
+        cases += [LoopCase(4, 1073741822, 2, 2, 1), LoopCase(4, 1073741821, 2, 3, 1)]
+        cases += [NestedLoop(value) for value in (0, 253, 254, 255)]
+        return check_generated(binary, cases, "loop", args.with_ssa)
     except (OSError, ValueError, UnicodeError, subprocess.TimeoutExpired) as error:
         print(f"FAIL loop generator: {error}", file=sys.stderr)
         return 1
