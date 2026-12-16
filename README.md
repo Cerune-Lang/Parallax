@@ -23,7 +23,9 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | 上記に元の SSA と、定数畳み込み・コピー除去・定数伝播と分岐の簡約・ループ外への移動を1種類ずつ適用した SSA を追加。8通りで記録の有無とイベント列を照合 |
 | `--verify-images` | 通常の3通りと保存した IR・VM で、出力、診断、記録の有無、イベント列を照合。`--verify-ssa` を併用すると8通りと保存した2通りを比較 |
 
-[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/f1d27b6c3add1553ca48c3a9b8f7f02aff540d54)で、11例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/3a0503f4c50ddafa1b67122413035a310934ce4d)で、12例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+
+[文字列をコピーする例](cases/retained_text.ceru)では、`a` と `桜` を連結してコピーを取り、元の変数に `a桜!` を再代入して表示します。コピーには `a桜` の4バイトだけが残るため、[添字4の読取り](cases/retained_text.json)で停止します。
 
 [配列を反復する例](cases/array_iteration.ceru)では、最初の反復で末尾の 80 を 90 に書き換え、250 は `continue` で飛ばします。ループは開始時の値を使うので合計は 120 + 80 = 200 です。ループの後で元の配列を読むと 90 が出ます。
 

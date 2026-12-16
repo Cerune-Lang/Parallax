@@ -74,9 +74,7 @@ class CallCase:
         elif self.mode == 3:
             output = f"91\n{a}\n" if b == 0 else f"91\n92\n{a + b}\n"
         elif self.mode == 4: output = f"{a}\n{a + 3}\n{b}\n"
-        elif self.mode == 5:
-            return {"kind": "success", "stdout": f"{a}\ncall!\n",
-                    "image_error": "unsupported statement"}
+        elif self.mode == 5: output = f"{a}\ncall!\n"
         elif self.mode == 6: output = "88\n" if b == 0 else f"{a}\n88\n"
         elif self.mode == 7:
             return {"kind": "failure", "code": "division-by-zero", "stdout": f"{a}\n",
