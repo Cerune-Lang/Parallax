@@ -23,7 +23,7 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | 上記に元の SSA と、定数畳み込み・コピー除去・定数伝播と分岐の簡約・ループ外への移動を1種類ずつ適用した SSA を追加。8通りで記録の有無とイベント列を照合 |
 | `--verify-images` | 通常の3通りと保存した IR・VM で、出力、診断、記録の有無、イベント列を照合。`--verify-ssa` を併用すると8通りと保存した2通りを比較 |
 
-[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/3a0503f4c50ddafa1b67122413035a310934ce4d)で、12例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/8ebd2d91d6cf490c107ed664ff100f5791b5aaee)で、14例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
 
 [文字列をコピーする例](cases/retained_text.ceru)では、`a` と `桜` を連結してコピーを取り、元の変数に `a桜!` を再代入して表示します。コピーには `a桜` の4バイトだけが残るため、[添字4の読取り](cases/retained_text.json)で停止します。
 
@@ -43,7 +43,9 @@ CI では次の入力も Cerune で作り、`--with-ssa --verify-images` で照�
 | [入れ子の式](docs/cerune-nested-generation.md) | 16 | 内側での桁あふれ、内側と外側のゼロ除算 |
 | [短絡評価](docs/cerune-control-flow.md) | 24 | 条件に応じてゼロ除算を含む右辺を読み飛ばすか、そこで停止するか |
 
-[配列代入の60例](docs/cerune-arrays.md)では、行・列・右辺のうち、停止前にどの関数が呼ばれたかを確かめます。
+[固定長の文字列配列](cases/label_update.ceru)ではコピー元だけを書き換え、コピー先の「火曜」と元の「月曜日」を順に表示します。[動的配列](cases/sky_copy.ceru)でも「青空」「雲」を表示後、コピー先の2個目を読もうとした位置で停止します。
+
+[配列代入の60例](docs/cerune-arrays.md)では、行・列・右辺のうち、停止前にどの関数が呼ばれたかを確かめます。一次元の40例は要素を1行ずつ表示し、保存した IR と VM でも照合します。
 
 [固定シードの四則演算・入れ子の式・条件分岐](docs/seeded-testing.md)では、停止位置のずれを保ったまま数値を小さくして再現例を探せます。[関数20例](docs/cerune-calls.md)ではどの引数で止まったか、[ループ36例](docs/cerune-stateful-loops.md)では何回目の反復で止まったかを確かめます。生成先の網羅と安全性の評価は今後の課題です。
 

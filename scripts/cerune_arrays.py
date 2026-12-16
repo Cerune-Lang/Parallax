@@ -108,10 +108,10 @@ def expand(cases):
             yield MatrixWrite(case.kind, case.values, 0, case.index)
 
 
-def fixed_replays(cases):
+def element_replays(cases):
     """Keep the same writes and stop sites, with scalar output supported by both loaders."""
     return [replace(case, print_elements=True) for case in cases
-            if isinstance(case, ArrayCase) and case.kind == 0]
+            if isinstance(case, ArrayCase)]
 
 
 def decode(text):
@@ -148,7 +148,7 @@ def main():
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_arrays.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Compare the eight routes and trace-v1 sites")
     parser.add_argument("--verify-images", action="store_true",
-                        help="Also replay one-dimensional fixed arrays with per-element output")
+                        help="Also replay one-dimensional fixed and dynamic arrays with per-element output")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -161,7 +161,7 @@ def main():
         cases = list(expand(decode(output.stdout.decode("utf-8"))))
         status = check_generated(binary, cases, "array", args.with_ssa)
         if args.verify_images:
-            status |= check_generated(binary, fixed_replays(cases), "array-elements",
+            status |= check_generated(binary, element_replays(cases), "array-elements",
                                       args.with_ssa, verify_images=True)
         return status
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:

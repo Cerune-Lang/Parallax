@@ -1,0 +1,5 @@
+mut labels: [string; 2] = [concat("月", "曜"), "火曜"];
+saved: = labels;
+labels[1] = concat(labels[0], "日");
+print(saved[1]);
+print(labels[1]);
