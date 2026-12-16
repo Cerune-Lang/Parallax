@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from cerune_arrays import ArrayCase, MatrixWrite, COUNT, decode, expand, fixed_replays
+from cerune_arrays import ArrayCase, MatrixWrite, COUNT, decode, expand, element_replays
 from differential import check_history, stop_span
 
 
@@ -30,18 +30,23 @@ class ArrayTests(unittest.TestCase):
 
     def test_element_output_preserves_each_copy_and_first_failure(self):
         full = list(expand(decode(protocol(rows()))))
-        replays = fixed_replays(full)
-        self.assertEqual(len(replays), 20)
-        self.assertEqual({case.mode for case in replays}, set(range(8)))
+        replays = element_replays(full)
+        self.assertEqual(len(replays), 40)
+        for kind in (0, 1):
+            selected = [case for case in replays if case.kind == kind]
+            self.assertEqual(len(selected), 20)
+            self.assertEqual({case.mode for case in selected}, set(range(8)))
+            self.assertEqual(selected[0].oracle(), replays[0].oracle())
+            self.assertEqual(selected[1].oracle(), replays[1].oracle())
         self.assertEqual(replays[0].oracle()["stdout"], "begin\n1\n44\n3\n1\n2\n3\nend\n")
         self.assertEqual(replays[1].oracle()["stdout"], "begin\n1\n2\n3\n1\n44\n3\nend\n")
         self.assertEqual(replays[2].oracle()["stdout"], "begin\n2\n1\n2\n3\n1\n2\n3\nend\n")
         for case in replays:
-            self.assertEqual(case.kind, 0)
+            self.assertEqual("array_copy(" in case.source(), case.kind == 1)
             self.assertIn("print(saved[2]);", case.source())
             self.assertNotIn("print(saved);", case.source())
             if case.mode >= 3:
-                original = ArrayCase(0, case.mode, case.values, case.replacement, case.index)
+                original = ArrayCase(case.kind, case.mode, case.values, case.replacement, case.index)
                 self.assertEqual(case.oracle(), original.oracle())
         self.assertIn("print(saved);", full[0].source())
 

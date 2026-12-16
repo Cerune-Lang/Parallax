@@ -1,0 +1,6 @@
+mut sky: [string] = array_copy([concat("青", "空")]);
+saved: = sky;
+sky[0] = "雲";
+print(saved[0]);
+print(sky[0]);
+print(saved[1]);

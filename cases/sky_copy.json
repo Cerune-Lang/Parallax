@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "array-index-out-of-bounds",
+  "stdout": "青空\n雲\n",
+  "expression": "saved[1]"
+}

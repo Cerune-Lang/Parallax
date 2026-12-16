@@ -23,7 +23,7 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
-[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/3a0503f4c50ddafa1b67122413035a310934ce4d) can save all twelve cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/8ebd2d91d6cf490c107ed664ff100f5791b5aaee) can save all fourteen cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
 
 The [string copy case](cases/retained_text.ceru) joins `a` and `桜`, makes a copy, then reassigns and prints `a桜!`. The copy still holds only the four bytes of `a桜`, so [reading index 4](cases/retained_text.json) stops execution.
 
@@ -43,7 +43,9 @@ CI also generates these inputs in Cerune and checks them with `--with-ssa --veri
 | [Nested expressions](docs/cerune-nested-generation.md) | 16 | Overflow in the inner expression and division by zero in either expression |
 | [Short circuits](docs/cerune-control-flow.md) | 24 | Whether the guards skip the right operand or stop at its division by zero |
 
-[Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop.
+The [fixed string array](cases/label_update.ceru) changes the original and prints the copy’s 「火曜」 followed by the original’s 「月曜日」. The [dynamic array](cases/sky_copy.ceru) prints 「青空」 and 「雲」, then stops at the attempt to read a second element from the copy.
+
+[Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop. We also print one element per line in all 40 one-dimensional cases and replay both saved programs.
 
 [Seeded arithmetic, expression and branch checks](docs/seeded-testing.md) reduce operands while preserving errors in the reported stop location. [Twenty call cases](docs/cerune-calls.en.md) check which argument failed. [Thirty-six loop cases](docs/cerune-stateful-loops.en.md) check which iteration stopped. Coverage of generated backends and safety evaluation remain open.
 
