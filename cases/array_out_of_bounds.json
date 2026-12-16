@@ -2,5 +2,6 @@
   "kind": "failure",
   "code": "array-index-out-of-bounds",
   "stdout": "before\n",
-  "expression": "values[1]"
+  "expression": "values[1]",
+  "image_error": "unsupported scalar type"
 }

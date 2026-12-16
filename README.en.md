@@ -14,17 +14,22 @@ Use the Cerune CLI and Python 3.10 or newer. GitHub Actions builds Cerune from `
 
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
-python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa
+python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
 ```
 
 | Command | What it checks |
 | --- | --- |
 | Default | Exit code, stdout and stop reason on HIR, MIR and VM |
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
+| `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
+
+[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/6ab3146ba9cb7d7e7f99824d94b8f981b8e24169) can save nine of the ten cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+
+The [array case](cases/array_out_of_bounds.json) prints `before` and stops at `values[1]` on source runs. Both builders currently reject the array type. The test requires exit code 1, the exact reason recorded in `image_error`, empty stdout and no output file. When images support arrays, remove that field to verify the stop site on replay too.
 
 Pair each `.ceru` in `cases/` with an `.expected` file for successful stdout or a `.json` result. For a stop, use `kind` set to `failure`, the expected `code` and the `stdout` produced before the stop.
 
-Use `--verify-ssa` on single-file cases without external writes or network calls. It executes each route twice to check that tracing preserves exit code, output and diagnostics. For a stop, put the failing expression in `expression`. Its exact UTF-8 bytes must occur once in the file. Both the diagnostic and final stop event must point to that span. Traces are compared in temporary directories.
+Use either verification option on single-file cases without external writes or network calls. It executes each route twice to check that tracing preserves exit code, output and diagnostics. For a stop, put the failing expression in `expression`. Its exact UTF-8 bytes must occur once in the file. Both the diagnostic and final stop event must point to that span. Traces are compared in temporary directories.
 
 [Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop.
 
