@@ -31,6 +31,14 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 
 どちらの検証オプションも、外部への書込みや通信がない単一ファイルの例に使います。各経路で2回実行して終了コード・出力・診断の一致を確認します。停止する式を `expression` に書くと、ソース内で1回だけ現れるその文字列を UTF-8 バイト列で探し、診断と最終停止イベントの位置を確かめます。履歴は一時フォルダで比較します。
 
+CI では次の入力も Cerune で作り、`--with-ssa --verify-images` で照合します。期待する値と最初に止まる式は Python で計算します。
+
+| 入力 | 例数 | 確かめること |
+| --- | ---: | --- |
+| [四則演算](docs/cerune-generator.md) | 12 | 符号付き整数の計算結果 |
+| [入れ子の式](docs/cerune-nested-generation.md) | 16 | 内側での桁あふれ、内側と外側のゼロ除算 |
+| [短絡評価](docs/cerune-control-flow.md) | 24 | 条件に応じてゼロ除算を含む右辺を読み飛ばすか、そこで停止するか |
+
 [配列代入の60例](docs/cerune-arrays.md)では、行・列・右辺のうち、停止前にどの関数が呼ばれたかを確かめます。
 
 [固定シードの四則演算・入れ子の式・条件分岐](docs/seeded-testing.md)では、停止位置のずれを保ったまま数値を小さくして再現例を探せます。[関数20例](docs/cerune-calls.md)ではどの引数で止まったか、[ループ36例](docs/cerune-stateful-loops.md)では何回目の反復で止まったかを確かめます。生成先の網羅と安全性の評価は今後の課題です。

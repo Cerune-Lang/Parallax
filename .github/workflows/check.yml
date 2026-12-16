@@ -46,11 +46,11 @@ jobs:
       - name: Bounded control-flow campaign
         run: python3 parallax/scripts/control_flow.py --with-ssa --binary cerune/target/debug/cerune --corpus parallax/corpus/seeds.json --count 4 --depth 2 --budget 8 --out-dir parallax/.parallax-findings/flow
       - name: Cerune-generated arithmetic inputs
-        run: python3 parallax/scripts/cerune_generator.py --binary cerune/target/debug/cerune --generator parallax/cerune/generate.ceru
+        run: python3 parallax/scripts/cerune_generator.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate.ceru
       - name: Cerune-generated nested arithmetic
-        run: python3 parallax/scripts/cerune_nested.py --with-ssa --binary cerune/target/debug/cerune --generator parallax/cerune/generate_nested.ceru
+        run: python3 parallax/scripts/cerune_nested.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate_nested.ceru
       - name: Cerune-generated short-circuit cases
-        run: python3 parallax/scripts/cerune_flow.py --with-ssa --binary cerune/target/debug/cerune --generator parallax/cerune/generate_flow.ceru
+        run: python3 parallax/scripts/cerune_flow.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate_flow.ceru
       - name: Cerune-generated stateful loops
         run: python3 parallax/scripts/cerune_loops.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate_loops.ceru
       - name: Cerune-generated array semantics

@@ -31,6 +31,14 @@ Pair each `.ceru` in `cases/` with an `.expected` file for successful stdout or 
 
 Use either verification option on single-file cases without external writes or network calls. It executes each route twice to check that tracing preserves exit code, output and diagnostics. For a stop, put the failing expression in `expression`. Its exact UTF-8 bytes must occur once in the file. Both the diagnostic and final stop event must point to that span. Traces are compared in temporary directories.
 
+CI also generates these inputs in Cerune and checks them with `--with-ssa --verify-images`. Python computes the expected value and the first expression that should stop.
+
+| Inputs | Cases | What to check |
+| --- | ---: | --- |
+| [Arithmetic](docs/cerune-generator.md) | 12 | Signed integer results |
+| [Nested expressions](docs/cerune-nested-generation.md) | 16 | Overflow in the inner expression and division by zero in either expression |
+| [Short circuits](docs/cerune-control-flow.md) | 24 | Whether the guards skip the right operand or stop at its division by zero |
+
 [Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop.
 
 [Seeded arithmetic, expression and branch checks](docs/seeded-testing.md) reduce operands while preserving errors in the reported stop location. [Twenty call cases](docs/cerune-calls.en.md) check which argument failed. [Thirty-six loop cases](docs/cerune-stateful-loops.en.md) check which iteration stopped. Coverage of generated backends and safety evaluation remain open.

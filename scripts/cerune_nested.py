@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 from expressions import Binary, ExpressionCase, Leaf
+from differential import check_generated
 from seeded import OPS, assess
 
 VERSION = 1
@@ -53,12 +54,15 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_nested.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Include SSA and each optimization pass")
+    parser.add_argument("--verify-images", action="store_true", help="Compare source and saved IR/VM traces")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
         parser.error("Cerune executable not found")
     try:
         cases = run(binary, args.generator.resolve())
+        if args.verify_images:
+            return check_generated(binary, cases, "nested", args.with_ssa, verify_images=True)
         with tempfile.TemporaryDirectory(prefix="parallax-nested-") as temporary:
             scratch = Path(temporary) / "current.ceru"
             failures = 0

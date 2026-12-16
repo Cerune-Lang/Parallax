@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from differential import check_generated
 from seeded import Case, OPS, assess
 
 def decode(text):
@@ -24,18 +25,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate.ceru"))
+    parser.add_argument("--with-ssa", action="store_true", help="Include SSA and each optimization pass")
+    parser.add_argument("--verify-images", action="store_true", help="Compare source and saved IR/VM traces")
     args = parser.parse_args()
     binary = args.binary.resolve()
     try:
         result = subprocess.run([str(binary), "run", str(args.generator.resolve())],
                                 input=b"", capture_output=True, timeout=15, check=False)
-        if result.returncode != 0:
+        if result.returncode != 0 or result.stderr:
             raise RuntimeError(f"generator failed: {result.stderr[:500]!r}")
         cases = decode(result.stdout.decode("utf-8"))
+        if args.verify_images:
+            return check_generated(binary, cases, "arithmetic", args.with_ssa, verify_images=True)
         with tempfile.TemporaryDirectory(prefix="parallax-generator-") as temporary:
             scratch = Path(temporary) / "case.ceru"
             for index, case in enumerate(cases):
-                mismatch = assess(case, binary, scratch, 3)
+                mismatch = assess(case, binary, scratch, 3, args.with_ssa)
                 if mismatch:
                     print(f"FAIL generated case {index}: {mismatch}", file=sys.stderr)
                     return 1
