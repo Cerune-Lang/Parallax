@@ -6,6 +6,8 @@ Parallax は [Cerune](https://github.com/Cerune-Lang/Cerune) の実行結果を�
 
 [優先度の例](cases/unused_priority.ceru) では詳細表示を無効にしても、呼出し元が読む下位 2 ビットを残します。[加算の例](cases/unused_comparison_stop.ceru) では同じ条件で `255 + 1` が桁あふれを起こします。`expression` には [Cerune のパーサー](https://github.com/Cerune-Lang/Cerune/blob/507696a5099eb38dafe5d8c07a48bfb7301be9f6/src/parser.rs#L1828-L1837) が式に含めた括弧も書きます。
 
+[短絡評価の例](cases/choose.ceru)では、入力 128 と 254 はどちらも `value + 128` を飛ばします。128 は 130 を返し、254 は `value + 2` で停止します。[Lean と K で検証する関数](https://github.com/Cerune-Lang/Cerune/blob/80eb6e72/experiments/lean/branch.ceru)を使い、[停止位置とそれまでの出力](cases/choose.json)を比較します。
+
 ## 試す
 
 Cerune CLI と Python 3.10 以降を用意します。GitHub Actions は Cerune の `master` をビルドします。
@@ -24,6 +26,6 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 
 `--verify-ssa` は、外部への書込みや通信がない単一ファイルの例に使います。各経路で2回実行して終了コード・出力・診断の一致を確認します。停止する式を `expression` に書くと、ソース内で1回だけ現れるその文字列を UTF-8 バイト列で探し、診断と最終停止イベントの位置を確かめます。履歴は一時フォルダで比較します。
 
-[固定シードの四則演算](docs/seeded-testing.md)では、停止位置のずれを保ったまま数値を小さくして再現例を探せます。[Cerune で関数呼出しを生成する試験](docs/cerune-calls.md)もあります。生成先の網羅と安全性の評価は今後の課題です。
+[固定シードの四則演算・入れ子の式・条件分岐](docs/seeded-testing.md)では、停止位置のずれを保ったまま数値を小さくして再現例を探せます。[Cerune で関数呼出しを生成する試験](docs/cerune-calls.md)もあります。生成先の網羅と安全性の評価は今後の課題です。
 
 投稿は [CONTRIBUTING.md](CONTRIBUTING.md) と [SECURITY.md](SECURITY.md) に従ってください。再現例の研究は [Fracta](https://github.com/Cerune-Lang/Fracta) と分担します。ライセンスは未決定です。

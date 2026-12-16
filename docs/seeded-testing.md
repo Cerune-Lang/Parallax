@@ -26,7 +26,16 @@ print(left / right);     print(left / right);
 
 左辺を短くすると式は4バイト前に移ります。診断の末尾が式の末尾より1バイト後ろにずれる不具合なら、短くした後も同じ経路で同じずれが残る候補を採用します。ゼロ除算が桁あふれに変わる候補は除きます。同じ原因で起きたかは、保存した両方のソースを読んで確認します。
 
-この位置検査は停止する式が1つに決まる四則演算用です。式木や制御フローの生成試験には、それぞれの期待値を使います。結果は Git の対象外の `.parallax-findings/` に保存します。共有前に [SECURITY.md](../SECURITY.md) を確認してください。
+## 同じゼロ除算が 2 か所にある場合
+
+`(false && ((v0 / v1) == v2)) || ((v3 / v4) == v5)` で、`v1` と `v4` はどちらも 0 とします。左の `&&` は除算を飛ばすため、停止位置は `(v3 / v4)` です。飛ばした式の変数もソース内に残ります。Python 側で左から計算し、最初に失敗した式の括弧を含む範囲を実ファイルから求めます。生成した例を短くするたび、変数名と位置を計算し直します。
+
+```sh
+python3 scripts/expressions.py --binary /path/to/cerune --seed 1337 --depth 4 --with-ssa
+python3 scripts/control_flow.py --binary /path/to/cerune --seed 1337 --depth 3 --with-ssa
+```
+
+Cerune が作る [入れ子の式](cerune-nested-generation.md)と[条件式](cerune-control-flow.md)も `--with-ssa` で同じ 8 通りを試せます。結果は Git の対象外の `.parallax-findings/` に保存します。共有前に [SECURITY.md](../SECURITY.md) を確認してください。
 
 ## English
 
@@ -34,4 +43,4 @@ The script generates one i32 operation per program. Python computes the expected
 
 For a failing arithmetic expression, check the exit code, prior output, one complete diagnostic, its reason and byte range, and agreement on the node ID. Compute the expected span from the actual source bytes, counting both bytes of CRLF. Shortening `12345` to `1` above moves the expression four bytes earlier. If a route marks one extra byte at the end, keep that relative error and the expected failure reason while reducing the operands. Review both programs to confirm the cause.
 
-This span check applies to single-operation arithmetic. Expression trees and control flow use their own oracles. Keep findings in the ignored `.parallax-findings/` directory and follow [SECURITY.md](../SECURITY.md) before sharing.
+For `(false && ((v0 / v1) == v2)) || ((v3 / v4) == v5)`, let both divisors be zero. Short-circuit evaluation skips the first division, so the expected span is `(v3 / v4)`, including parentheses. Variables in skipped operands still count when numbering the source. Each reduction recomputes names and spans. The commands above and the Cerune generators for [nested expressions](cerune-nested-generation.md) and [conditions](cerune-control-flow.md) support the same eight routes with `--with-ssa`. Keep findings in the ignored `.parallax-findings/` directory and follow [SECURITY.md](../SECURITY.md) before sharing.

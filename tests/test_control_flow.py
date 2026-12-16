@@ -14,6 +14,24 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(FlowCase(Logical("&&", BoolLiteral(True), bad)).oracle()["code"], "division-by-zero")
         self.assertEqual(FlowCase(Logical("||", BoolLiteral(False), bad)).oracle()["code"], "division-by-zero")
 
+    def test_skipped_copy_occupies_names_but_cannot_report_a_stop(self):
+        bad = make_bad_predicate()
+        for skipped, outer in [(Logical("&&", BoolLiteral(False), bad), "||"),
+                               (Logical("||", BoolLiteral(True), bad), "&&")]:
+            case = FlowCase(Logical(outer, skipped, bad))
+            self.assertEqual(case.oracle(), {
+                "kind": "failure", "stdout": "entered\n", "code": "division-by-zero",
+                "expression": "(v3 / v4)"
+            })
+            self.assertIn("(v0 / v1)", case.source())
+            self.assertIn("(v3 / v4)", case.source())
+
+    def test_negation_and_right_comparison_keep_declaration_indices(self):
+        left = Comparison("<", Leaf(0), Leaf(1))
+        right = Comparison(">", Binary("+", Leaf(4), Leaf(2)), Binary("/", Leaf(3), Leaf(0)))
+        case = FlowCase(Logical("&&", left, Negation(right)))
+        self.assertEqual(case.oracle()["expression"], "(v4 / v5)")
+
     def test_nested_boolean_and_branch_output(self):
         tree = Logical("&&", Negation(BoolLiteral(False)), Comparison("<", Leaf(1), Leaf(2)))
         case = FlowCase(tree)

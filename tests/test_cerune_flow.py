@@ -20,7 +20,10 @@ class FlowProtocolTests(unittest.TestCase):
         cases = decode(protocol((rows * 4)))
         kinds = [case.oracle()["kind"] for case in cases[:6]]
         self.assertEqual(kinds, ["success"] * 4 + ["failure"] * 2)
-        self.assertEqual(cases[4].oracle(), {"kind": "failure", "code": "division-by-zero", "stdout": "entered\n"})
+        self.assertEqual(cases[4].oracle(), {
+            "kind": "failure", "code": "division-by-zero",
+            "stdout": "entered\n", "expression": "(v0 / v1)"
+        })
         self.assertIn("&&", cases[0].source())
         self.assertIn("if ", cases[0].source())
 

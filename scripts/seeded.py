@@ -89,7 +89,7 @@ def assess(case, binary, source, timeout, with_ssa=False):
     oracle = case.oracle()
     statuses = []
     incorrect = []
-    # Only generators with one unambiguous failing expression opt in.
+    # The oracle identifies the first expression that should stop during evaluation.
     span = stop_span(source.read_bytes(), oracle) if 'expression' in oracle else None
     first_node = None
     for command, flags in execution_routes(with_ssa):
