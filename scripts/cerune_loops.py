@@ -123,6 +123,8 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_loops.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Compare eight routes, branches and stop sites")
+    parser.add_argument("--verify-images", action="store_true",
+                        help="check saved IR and VM programs against the same oracle")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -142,7 +144,8 @@ def main():
             raise ValueError("missing zero-iteration coverage")
         cases += [LoopCase(4, 1073741822, 2, 2, 1), LoopCase(4, 1073741821, 2, 3, 1)]
         cases += [NestedLoop(value) for value in (0, 253, 254, 255)]
-        return check_generated(binary, cases, "loop", args.with_ssa)
+        return check_generated(binary, cases, "loop", args.with_ssa,
+                               verify_images=args.verify_images)
     except (OSError, ValueError, UnicodeError, subprocess.TimeoutExpired) as error:
         print(f"FAIL loop generator: {error}", file=sys.stderr)
         return 1

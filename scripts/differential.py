@@ -156,16 +156,22 @@ def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_
     return failures
 
 
-def check_generated(binary, cases, name, verify_ssa, *, include_ssa=False):
+def check_generated(binary, cases, name, verify_ssa, *, include_ssa=False, verify_images=False):
     failures = 0
+    refusals = 0
     with tempfile.TemporaryDirectory(prefix=f"parallax-{name}-") as tmp:
         for i, case in enumerate(cases):
             path = Path(tmp) / f"{name}-{i}.ceru"
             path.write_text(case.source(), encoding="utf-8")
-            if check_case(binary, path, case.oracle(), 3, verify_ssa, quiet=True, include_ssa=include_ssa):
+            spec = case.oracle()
+            refusals += int("image_error" in spec)
+            if check_case(binary, path, spec, 3, verify_ssa, quiet=True,
+                          include_ssa=include_ssa, verify_images=verify_images):
                 failures += 1
     routes = execution_routes(verify_ssa, include_ssa=include_ssa)
     print(f"Checked {len(cases)} {name} cases across {len(routes)} routes; discrepancies: {failures}")
+    if verify_images:
+        print(f"Expected per image format: {len(cases) - refusals} replays, {refusals} build refusals")
     return int(failures != 0)
 
 

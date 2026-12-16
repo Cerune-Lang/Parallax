@@ -3,8 +3,10 @@
 [English](cerune-stateful-loops.en.md) · [生成器](../cerune/generate_loops.ceru) · [検査プログラム](../scripts/cerune_loops.py)
 
 ```sh
-python3 scripts/cerune_loops.py --with-ssa --binary /path/to/cerune
+python3 scripts/cerune_loops.py --with-ssa --verify-images --binary /path/to/cerune
 ```
+
+36 例すべてを IR と VM に保存します。ソースの一時コピーを削除し、途中で停止する 7 例を含め、出力順とイベントを元の実行と照合します。
 
 外側のループは 1、2 の順に番号を出力します。内側では最初に `continue`、次に `value + 1` と `break` を実行します。入力 254 と 255 では同じ加算式で止まるため、停止前に出力した番号と `inner < 2` の結果を調べます。
 

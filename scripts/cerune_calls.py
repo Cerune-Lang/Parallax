@@ -73,8 +73,12 @@ class CallCase:
         elif self.mode == 2: output = f"{a}\n{b}\n{a + b}\n"
         elif self.mode == 3:
             output = f"91\n{a}\n" if b == 0 else f"91\n92\n{a + b}\n"
-        elif self.mode == 4: output = f"{a}\n{a + 3}\n{b}\n"
-        elif self.mode == 5: output = f"{a}\ncall!\n"
+        elif self.mode == 4:
+            return {"kind": "success", "stdout": f"{a}\n{a + 3}\n{b}\n",
+                    "image_error": "unsupported scalar type"}
+        elif self.mode == 5:
+            return {"kind": "success", "stdout": f"{a}\ncall!\n",
+                    "image_error": "unsupported statement"}
         elif self.mode == 6: output = "88\n" if b == 0 else f"{a}\n88\n"
         elif self.mode == 7:
             return {"kind": "failure", "code": "division-by-zero", "stdout": f"{a}\n",
@@ -121,6 +125,8 @@ def main(argv=None):
     parser.add_argument("--binary",type=Path,required=True)
     parser.add_argument("--generator",type=Path,default=Path("cerune/generate_calls.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Compare eight routes, calls and stop sites")
+    parser.add_argument("--verify-images", action="store_true",
+                        help="check saved IR and VM programs against the same oracle")
     args = parser.parse_args(argv)
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -131,7 +137,8 @@ def main(argv=None):
         if result.returncode or result.stderr:
             raise ValueError(f"generator failed: {result.stderr[:400]!r}")
         cases = decode(result.stdout.decode("utf-8"))
-        return check_generated(binary, list(expand(cases)), "call", args.with_ssa, include_ssa=True)
+        return check_generated(binary, list(expand(cases)), "call", args.with_ssa, include_ssa=True,
+                               verify_images=args.verify_images)
     except (OSError,ValueError,UnicodeError,subprocess.TimeoutExpired) as exc:
         print(f"FAIL function-call generator: {exc}",file=sys.stderr)
         return 1
