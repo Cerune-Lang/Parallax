@@ -1,0 +1,19 @@
+fn divisor() -> i64 {
+    print("default");
+    return 0;
+}
+
+type Rate {
+    per_hour: i64 = 60 / divisor(),
+    count: i64,
+    later: i64 = 1 / 0,
+}
+
+fn read() -> i64 {
+    print("explicit");
+    return 5;
+}
+
+print(false && Rate { count: read() }.per_hour == 0);
+print(Rate { count: read() }.per_hour);
+print("after");

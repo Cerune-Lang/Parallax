@@ -24,11 +24,13 @@ python3 scripts/project_images.py --binary /path/to/cerune
 | `--verify-ssa` | 上記に元の SSA と、定数畳み込み・コピー除去・定数伝播と分岐の簡約・ループ外への移動を1種類ずつ適用した SSA を追加。8通りで記録の有無とイベント列を照合 |
 | `--verify-images` | 通常の3通りと保存した IR・VM で、出力、診断、記録の有無、イベント列を照合。`--verify-ssa` を併用すると8通りと保存した2通りを比較 |
 
-[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/d221bebd678f4f2d3da3a6345c4a7c4a7a3c5916)で、20例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/28b533afc3595dae939414b4cab1ed095721cba6)で、22例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
 
 [観測値のコピー](cases/record_copy.ceru)では、記録の中の配列を更新し、コピー元には `[2, 3]` が残ることを確認します。[座標の更新](cases/record_order.ceru)では `x, y` の順で宣言したフィールドに `y, x` の順で値を指定します。出力が `base`、`y` の順で、`y` の加算で桁あふれになると合格です。`x` を先に計算するとゼロ除算になります。
 
 [計測値の判定](cases/enum_match.ceru)では測定地点を `concat` で表示します。欠測のときは条件の関数を飛ばし、7 と -1 のときだけ一度ずつ呼びます。[比率の判定](cases/enum_guard.ceru)ではゼロ除算が2か所にあります。`unknown`、`0` の順に表示して、条件の中の `12 / divisor` で停止すると合格です。
+
+[既定値の計算順](cases/default_order.ceru)では、明示した `4`、`2` の後に、省略した項目の `1`、`3` を計算します。コピーの更新では `8` だけを計算します。[既定値で停止する例](cases/default_stop.ceru)は最初の短絡評価を通過し、`false`、`explicit`、`default` の順に表示して `60 / divisor()` で止まります。
 
 [登録アプリの試験](scripts/project_images.py)は [Cerune の複数ファイル対応](https://github.com/Cerune-Lang/Cerune/pull/578)を使います。東西の観測所の `rate.ceru` に、同じバイト位置で `12 / n` を計算する関数を置きます。両方の引数が 0 なら先に呼ぶ東側（ファイル2）、西だけ 0 なら西側（ファイル3）で停止します。どちらも直前の表示は `計測` です。ソース8通りと、元ファイルを削除してから実行する IR・VM で、停止したファイルまで照合します。
 

@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "division-by-zero",
+  "stdout": "false\nexplicit\ndefault\n",
+  "expression": "60 / divisor()"
+}
