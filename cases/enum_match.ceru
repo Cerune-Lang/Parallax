@@ -1,0 +1,27 @@
+enum Reading {
+    Sample { value: i64 },
+    Missing,
+}
+
+fn positive(n: i64) -> bool {
+    print(n);
+    return n > 0;
+}
+
+fn describe(reading: Reading) -> string {
+    return match reading {
+        Reading::Sample { value: n } if positive(n) => "above",
+        Reading::Sample { value: _ } => "low",
+        Reading::Missing {} => "absent",
+    };
+}
+
+mut current: Reading = Reading::Sample { value: 7 };
+saved: = current;
+current = Reading::Missing {};
+station: = "A";
+print(concat("station ", station));
+print(describe(current));
+print(saved);
+print(describe(saved));
+print(describe(Reading::Sample { value: -1 }));

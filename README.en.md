@@ -24,9 +24,11 @@ python3 scripts/project_images.py --binary /path/to/cerune
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
-[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/0d62e8cebc27619a528cee19687ee15831ecd1c9) can save all eighteen cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/d221bebd678f4f2d3da3a6345c4a7c4a7a3c5916) can save all twenty cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
 
 [Copying a reading](cases/record_copy.ceru) replaces an array inside a report and checks that the original still contains `[2, 3]`. [Updating a position](cases/record_order.ceru) declares `x, y` and supplies values in the order `y, x`. The expected output is `base` followed by `y`, then integer overflow in the addition for `y`. Evaluating `x` first would cause division by zero.
+
+[Classifying a reading](cases/enum_match.ceru) uses `concat` to print the station name. It skips the guard for a missing sample and calls it once each for 7 and -1. [Checking a ratio](cases/enum_guard.ceru) has two divisions by zero. It must print `unknown` and `0` in order, then stop at `12 / divisor` inside the guard.
 
 The [project test](scripts/project_images.py) uses [multi-file images in Cerune](https://github.com/Cerune-Lang/Cerune/pull/578). Two stations each have a `rate.ceru` with `12 / n` at the same byte offset. If both arguments are zero, evaluation stops in the east file (2) first. If only the west argument is zero, it stops in the west file (3). Both print `計測` before they stop. The test checks the file ID on all eight source runs and on saved IR and VM programs after deleting the sources.
 

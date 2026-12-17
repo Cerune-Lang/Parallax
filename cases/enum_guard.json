@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "division-by-zero",
+  "stdout": "unknown\n0\n",
+  "expression": "12 / divisor"
+}
