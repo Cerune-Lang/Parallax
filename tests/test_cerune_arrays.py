@@ -1,10 +1,11 @@
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from cerune_arrays import ArrayCase, MatrixWrite, COUNT, decode, expand, image_groups
+from cerune_arrays import ArrayCase, MatrixWrite, COUNT, decode, expand, image_groups, main
 from differential import check_history, stop_span
 
 
@@ -56,6 +57,19 @@ class ArrayTests(unittest.TestCase):
                 original = ArrayCase(case.kind, case.mode, case.values, case.replacement, case.index)
                 self.assertEqual(case.oracle(), original.oracle())
         self.assertIn("print(saved);", full[0].source())
+
+    def test_image_flag_covers_all_groups_even_after_a_discrepancy(self):
+        output = subprocess.CompletedProcess([], 0, protocol(rows()).encode(), b"")
+        with patch.object(sys, "argv", ["cerune_arrays", "--binary", sys.executable,
+                                        "--verify-images", "--with-ssa"]), \
+             patch("cerune_arrays.subprocess.run", return_value=output), \
+             patch("cerune_arrays.check_generated", side_effect=[1, 0, 0]) as check:
+            self.assertEqual(main(), 1)
+        self.assertEqual([(c.args[2], len(c.args[1])) for c in check.call_args_list],
+                         [("array", 40), ("array-elements", 40), ("array-nested", 20)])
+        for invocation in check.call_args_list:
+            self.assertTrue(invocation.args[3])
+            self.assertTrue(invocation.kwargs["verify_images"])
 
     def test_read_and_bounds(self):
         self.assertEqual(ArrayCase(0, 2, (4, 8, 12), 99, 2).oracle()["stdout"],

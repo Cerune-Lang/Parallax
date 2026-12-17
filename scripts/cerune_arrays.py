@@ -109,7 +109,7 @@ def expand(cases):
 
 
 def image_groups(cases):
-    """Use both output forms on the same inputs. Nested writes still run from source."""
+    """Exercise both one-dimensional output forms and preserve matrix stop sites."""
     whole = [case for case in cases if isinstance(case, ArrayCase)]
     nested = [case for case in cases if isinstance(case, MatrixWrite)]
     return whole, [replace(case, print_elements=True) for case in whole], nested
@@ -149,7 +149,7 @@ def main():
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_arrays.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Compare the eight routes and trace-v1 sites")
     parser.add_argument("--verify-images", action="store_true",
-                        help="Also replay one-dimensional fixed and dynamic arrays with whole-array and per-element output")
+                        help="Replay saved IR and VM for both output forms and for row, column and RHS stops")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -163,10 +163,9 @@ def main():
         if not args.verify_images:
             return check_generated(binary, cases, "array", args.with_ssa)
         whole, elements, nested = image_groups(cases)
-        status = check_generated(binary, whole, "array", args.with_ssa, verify_images=True)
-        status |= check_generated(binary, elements, "array-elements",
-                                  args.with_ssa, verify_images=True)
-        status |= check_generated(binary, nested, "array-nested", args.with_ssa)
+        status = 0
+        for group, name in ((whole, "array"), (elements, "array-elements"), (nested, "array-nested")):
+            status |= check_generated(binary, group, name, args.with_ssa, verify_images=True)
         return status
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"FAIL array generator: {exc}", file=sys.stderr)

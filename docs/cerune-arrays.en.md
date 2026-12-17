@@ -28,7 +28,7 @@ The [checker](../scripts/cerune_arrays.py) reuses the same inputs for eight writ
 
 By default the checker runs HIR, MIR and VM. With `--with-ssa` it also runs the original SSA and four individual optimizations. All eight variants compare results with and without tracing, event histories, reported node IDs and the UTF-8 byte range of the expected expression.
 
-Tested on Windows with [Cerune 8ebd2d91](https://github.com/Cerune-Lang/Cerune/commit/8ebd2d91d6cf490c107ed664ff100f5791b5aaee). Follow the [reporting instructions](../SECURITY.md) to investigate unpublished discrepancies privately.
+Tested on Windows with [Cerune ceab7599](https://github.com/Cerune-Lang/Cerune/commit/ceab7599b16b861fc986a7242d2c39aa31857344). Follow the [reporting instructions](../SECURITY.md) to investigate unpublished discrepancies privately.
 
 ## Replay fixed and dynamic arrays
 
@@ -39,4 +39,4 @@ With `--verify-images` each of the 40 one-dimensional cases (20 fixed and 20 dyn
 | Whole arrays | Two lines, `[1, 44, 3]` and `[1, 2, 3]` |
 | Individual elements | 1, 44, 3, 1, 2, 3 on six lines |
 
-An invalid index must stop the write before division by zero on the right-hand side, with the same stop site and prior output. The 20 two-dimensional cases continue to run on the source routes.
+An invalid index must stop the write before division by zero on the right-hand side, with the same stop site and prior output. For the 20 matrix writes, the test also removes the temporary source copy and replays the saved IR and VM. An invalid row prints only `row`. An invalid column prints through `column`. Two valid indices reach `rhs` and stop at division by zero. The 100 replays per format (40 cases × 2 output forms + 20 matrix writes) check stop reasons, locations, prior output and event history.
