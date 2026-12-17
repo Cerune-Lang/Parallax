@@ -1,0 +1,7 @@
+{
+  "kind": "failure",
+  "code": "array-index-out-of-bounds",
+  "stdout": "空\u0000\r\n\n3\n風\n9\n",
+  "expression": "entries[index]",
+  "calls": ["$generic_0_lookup", "$generic_0_lookup", "$generic_0_lookup"]
+}
