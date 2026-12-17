@@ -24,7 +24,9 @@ python3 scripts/project_images.py --binary /path/to/cerune
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
-[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/28b533afc3595dae939414b4cab1ed095721cba6) can save all twenty-two cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/77a4abbfa521b6dc3bbae10bb5903c5f4cac79ac) can save all twenty-three cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+
+[The conditional reading](cases/conditional_reading.ceru) tests the order of `enabled && positive(Reading { value: 12 / divisor }) && visible`. The first call skips division by zero because `enabled` is false. The last call stops at `12 / divisor` before checking `visible`. The [expected output](cases/conditional_reading.json) up to that point is `4`, `6`, then `shown`.
 
 [Copying a reading](cases/record_copy.ceru) replaces an array inside a report and checks that the original still contains `[2, 3]`. [Updating a position](cases/record_order.ceru) declares `x, y` and supplies values in the order `y, x`. The expected output is `base` followed by `y`, then integer overflow in the addition for `y`. Evaluating `x` first would cause division by zero.
 
