@@ -1,0 +1,4 @@
+mut values: [i64] = array_copy([7]);
+print(array_try_push(values, 8));
+print(array_try_push(values, 12 / 0));
+print(values);

@@ -23,13 +23,15 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
-[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/8ebd2d91d6cf490c107ed664ff100f5791b5aaee) can save all fourteen cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/73a430fe74c51de825d834456af5218f9f07b592) can save all sixteen cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
 
 The [string copy case](cases/retained_text.ceru) joins `a` and `桜`, makes a copy, then reassigns and prints `a桜!`. The copy still holds only the four bytes of `a桜`, so [reading index 4](cases/retained_text.json) stops execution.
 
 In the [iteration example](cases/array_iteration.ceru), the first iteration changes the last price from 80 to 90 and `continue` skips 250. The loop reads a snapshot, so the total is 120 + 80 = 200. Reading the original array after the loop yields 90.
 
 The [array case](cases/array_out_of_bounds.json) must print `before` and stop at `values[1]` on every source route and both saved programs. A different stop site, reason or prior output fails the test.
+
+In the [last slot case](cases/last_slot.ceru), reserving one slot after two leaves the capacity at two. The inner push takes the last slot, so the outer push returns `false`. In the [full array case](cases/full_array_item.ceru), the item is evaluated even when the array is full. The program prints `false` once and stops at `12 / 0`.
 
 Pair each `.ceru` in `cases/` with an `.expected` file for successful stdout or a `.json` result. For a stop, use `kind` set to `failure`, the expected `code` and the `stdout` produced before the stop.
 
