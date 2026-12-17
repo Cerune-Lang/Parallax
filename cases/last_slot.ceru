@@ -1,0 +1,6 @@
+mut flags: [bool] = array_copy([true]);
+array_reserve(flags, 2);
+array_reserve(flags, 1);
+print(array_capacity(flags));
+print(array_try_push(flags, array_try_push(flags, false)));
+print(flags);
