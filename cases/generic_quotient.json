@@ -1,0 +1,7 @@
+{
+  "kind": "failure",
+  "code": "division-by-zero",
+  "stdout": "9\n",
+  "expression": "numerator / denominator",
+  "calls": ["$generic_0_first", "$generic_0_first", "$generic_1_quotient"]
+}

@@ -28,6 +28,8 @@ python3 scripts/project_images.py --binary /path/to/cerune
 
 [The conditional reading](cases/conditional_reading.ceru) tests the order of `enabled && positive(Reading { value: 12 / divisor }) && visible`. The first call skips division by zero because `enabled` is false. The last call stops at `12 / divisor` before checking `visible`. The [expected output](cases/conditional_reading.json) up to that point is `4`, `6`, then `shown`.
 
+In the [generic call example](cases/generic_quotient.ceru), `first(values)` and `first::<i64, 2>(values)` call the same specialization. The program prints `9` once and stops at `numerator / denominator` inside `quotient`. [Replaying either image](https://github.com/Cerune-Lang/Cerune/pull/591) must preserve [the order of all three calls and the stop site](cases/generic_quotient.json).
+
 [Copying a reading](cases/record_copy.ceru) replaces an array inside a report and checks that the original still contains `[2, 3]`. [Updating a position](cases/record_order.ceru) declares `x, y` and supplies values in the order `y, x`. The expected output is `base` followed by `y`, then integer overflow in the addition for `y`. Evaluating `x` first would cause division by zero.
 
 [Classifying a reading](cases/enum_match.ceru) uses `concat` to print the station name. It skips the guard for a missing sample and calls it once each for 7 and -1. [Checking a ratio](cases/enum_guard.ceru) has two divisions by zero. It must print `unknown` and `0` in order, then stop at `12 / divisor` inside the guard.

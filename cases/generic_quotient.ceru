@@ -1,0 +1,11 @@
+fn first<T, const N: i64>(values: [T; N]) -> T {
+    return values[0];
+}
+
+fn quotient<T: Integer>(numerator: T, denominator: T) -> T {
+    return numerator / denominator;
+}
+
+values: [i64; 2] = [9, 0];
+print(first(values));
+print(quotient(first::<i64, 2>(values), values[1]));
