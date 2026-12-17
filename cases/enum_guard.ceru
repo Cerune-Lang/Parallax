@@ -1,0 +1,21 @@
+enum Ratio {
+    Fraction { divisor: i64 },
+    Unknown,
+}
+
+fn check(divisor: i64) -> bool {
+    print(divisor);
+    return 12 / divisor > 0;
+}
+
+fn show(ratio: Ratio) -> void {
+    match ratio {
+        Ratio::Fraction { divisor: d } if check(d) => { print("positive"); },
+        Ratio::Fraction { divisor: _ } => { print(1 / 0); },
+        Ratio::Unknown {} => { print("unknown"); },
+    }
+}
+
+show(Ratio::Unknown {});
+show(Ratio::Fraction { divisor: 0 });
+print("after");
