@@ -1,0 +1,29 @@
+type Reading {
+    values: [i64; 2],
+    label: string,
+}
+
+type Report {
+    reading: Reading,
+    revision: i64,
+}
+
+fn next(old: Report) -> Report {
+    return Report {
+        ..old,
+        reading: Reading { ..old.reading, values: [8, 9] },
+        revision: old.revision + 1,
+    };
+}
+
+mut report: Report = Report {
+    revision: 1,
+    reading: Reading { label: "朝", values: [2, 3] },
+};
+saved: = report;
+report = next(report);
+print(report.reading.label);
+print(report.reading.values);
+print(report.revision);
+print(saved.reading.values);
+print(saved.revision);

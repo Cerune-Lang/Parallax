@@ -1,0 +1,22 @@
+type Position {
+    x: i64,
+    y: i64,
+}
+
+fn original() -> Position {
+    print("base");
+    return Position { x: 0, y: 0 };
+}
+
+fn horizontal() -> i64 {
+    print("x");
+    return 1 / 0;
+}
+
+fn vertical() -> i64 {
+    print("y");
+    return 9223372036854775807 + 1;
+}
+
+point: = Position { ..original(), y: vertical(), x: horizontal() };
+print(point.x);
