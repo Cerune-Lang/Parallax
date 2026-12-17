@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "integer-overflow",
+  "stdout": "base\ny\n",
+  "expression": "9223372036854775807 + 1"
+}
