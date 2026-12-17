@@ -55,6 +55,21 @@ class TraceChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_history(self.failure, [self.stop, self.end], {"kind": "success"}, None)
 
+    def test_imported_stop_checks_the_oracle_even_if_the_trace_and_cli_agree(self):
+        def failure(file_id):
+            message = f"cerune: runtime-v1 code=division-by-zero node=3 file={file_id} bytes=24..29\n"
+            return subprocess.CompletedProcess([], 1, b"before\n", message.encode())
+
+        def events(file_id):
+            return [dict(self.stop, file=file_id), self.end]
+
+        check_history(failure(2), events(2), self.spec, (24, 29), file_id=2)
+        for cli, trace in ((3, 3), (2, 3), (3, 2), (2, 2.0)):
+            with self.subTest(cli=cli, trace=trace), self.assertRaises(ValueError):
+                check_history(failure(cli), events(trace), self.spec, (24, 29), file_id=2)
+        with self.assertRaises(ValueError):
+            check_history(failure(2), events(2), self.spec, (24, 29))
+
     def test_observer_and_pass_differences_are_detected(self):
         def fake(args, timeout):
             output = b"ok\n"
