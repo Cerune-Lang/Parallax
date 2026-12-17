@@ -1,0 +1,7 @@
+{
+  "kind": "failure",
+  "code": "array-range-out-of-bounds",
+  "stdout": "Invalid{offset: 1}\nafter\n",
+  "file_id": 1,
+  "expression": "borrow row[1 .. end]"
+}

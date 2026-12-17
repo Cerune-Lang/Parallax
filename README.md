@@ -15,8 +15,14 @@ Cerune CLI と Python 3.10 以降を用意します。GitHub Actions は Cerune 
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
+python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa
+python3 scripts/utf8_slices.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
 ```
+
+[UTF-8 の照合](scripts/utf8_slices.py)は、日本語や絵文字、途中の NUL、不正な符号列を含む5つの入力から、空の範囲を含めて223通りを切り出します。Python の復号結果と照合し、不正なときは最初の誤りの位置を比べます。
+
+[標準モジュールの例](modules)はソースから8通りで実行します。[範囲の試験](modules/utf8_parent.ceru)では、途中で切れた「水」を検出すると `Invalid{offset: 1}` を返し、`after` を表示します。次の呼出しでは、元の配列に収まっていても借りた範囲を1バイト越えた位置で停止します。[期待値](modules/utf8_parent.json)の `file_id` は `import` がある入口ファイルの `1` です。省略すると単一ソースの `0` を使います。保存済み IR・VM の再生は引き続き `cases` の全例で照合します。
 
 | コマンド | 比較するもの |
 | --- | --- |

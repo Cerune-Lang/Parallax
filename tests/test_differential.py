@@ -70,6 +70,30 @@ class TraceChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_history(failure(2), events(2), self.spec, (24, 29))
 
+    def test_imported_entry_stop_uses_the_fixture_file_id(self):
+        path = Path(__file__).resolve().parents[1] / "modules/utf8_parent.ceru"
+        spec = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+        start, end = stop_span(path.read_bytes(), spec)
+        self.assertEqual(path.read_bytes()[start:end], b"borrow row[1 .. end]")
+
+        def fake(args, timeout):
+            # Both observations agree, even in the run with the wrong expected file.
+            if "--trace" in args:
+                stop = dict(self.stop, file=1, start=start, end=end, code="array-range-out-of-bounds")
+                Path(args[-1]).write_text(json.dumps(stop) + "\n" + json.dumps(self.end))
+            message = f"cerune: runtime-v1 code=array-range-out-of-bounds node=3 file=1 bytes={start}..{end}\n"
+            return subprocess.CompletedProcess(args, 1, b"Invalid{offset: 1}\nafter\n", message.encode())
+
+        with patch("scripts.differential.execute", side_effect=fake), redirect_stderr(StringIO()):
+            self.assertEqual(check_case("cerune", path, spec, 1, True, quiet=True), 0)
+            for wrong in (0, 2):
+                with self.subTest(file_id=wrong):
+                    self.assertEqual(check_case("cerune", path, dict(spec, file_id=wrong),
+                                                1, True, quiet=True), 8)
+            for invalid in (True, 1.0, -1, "1"):
+                with self.subTest(file_id=invalid), self.assertRaisesRegex(ValueError, "file_id"):
+                    check_case("cerune", path, dict(spec, file_id=invalid), 1, True, quiet=True)
+
     def test_observer_and_pass_differences_are_detected(self):
         def fake(args, timeout):
             output = b"ok\n"

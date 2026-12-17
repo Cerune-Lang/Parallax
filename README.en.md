@@ -15,8 +15,14 @@ Use the Cerune CLI and Python 3.10 or newer. GitHub Actions builds Cerune from `
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
+python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa
+python3 scripts/utf8_slices.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
 ```
+
+The [UTF-8 comparison](scripts/utf8_slices.py) visits 223 ranges, including empty ones, in five inputs with Japanese text, emoji, embedded NUL and malformed sequences. It compares the decoded text or the first error offset with Python’s strict decoder.
+
+The [standard module examples](modules) run from source in eight configurations. In the [range test](modules/utf8_parent.ceru), a truncated 水 returns `Invalid{offset: 1}` and execution prints `after`. The next call stops when its end index exceeds the borrowed range by one byte, even though the backing array has room. The [expected result](modules/utf8_parent.json) sets `file_id` to `1` for the entry file with imports. It defaults to `0` for a standalone source. Saved IR and VM replay still covers every fixture in `cases`.
 
 | Command | What it checks |
 | --- | --- |
