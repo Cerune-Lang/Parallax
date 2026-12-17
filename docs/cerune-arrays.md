@@ -28,7 +28,7 @@ python3 scripts/cerune_arrays.py --binary /path/to/cerune --with-ssa
 
 通常は HIR・MIR・VM を実行します。`--with-ssa` で元の SSA と 4 種類の最適化を加えます。8 通りで記録の有無による結果の一致を確認し、記録したイベント列、診断のノード番号、期待した式の UTF-8 バイト範囲を照合します。
 
-Windows で [Cerune 8ebd2d91](https://github.com/Cerune-Lang/Cerune/commit/8ebd2d91d6cf490c107ed664ff100f5791b5aaee) と照合しました。未公開の差分は [報告手順](../SECURITY.md) に沿って調査します。
+Windows で [Cerune ceab7599](https://github.com/Cerune-Lang/Cerune/commit/ceab7599b16b861fc986a7242d2c39aa31857344) と照合しました。未公開の差分は [報告手順](../SECURITY.md) に沿って調査します。
 
 ## 保存した配列と照合する
 
@@ -39,4 +39,4 @@ Windows で [Cerune 8ebd2d91](https://github.com/Cerune-Lang/Cerune/commit/8ebd2
 | 配列を丸ごと表示 | `[1, 44, 3]` と `[1, 2, 3]` の2行 |
 | 要素を順に表示 | 1、44、3、1、2、3 を1行ずつ |
 
-範囲外に書き込む例は、右辺のゼロ除算に進む前に止まり、停止位置とそれまでの出力が一致すると合格です。二次元の20例は引き続きソースから実行します。
+範囲外に書き込む例は、右辺のゼロ除算に進む前に止まり、停止位置とそれまでの出力が一致すると合格です。二次元の20例でも保存後にソースのコピーを取り除き、IR と VM を読み戻します。行が範囲外なら出力は `row` だけです。列が範囲外なら `column` まで、両方が有効なら `rhs` まで進んでゼロ除算で止まります。各保存形式で合計100回（40例 × 2通り ＋ 20例）、停止理由・位置・先行出力とイベント列を照合します。
