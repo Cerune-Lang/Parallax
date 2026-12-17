@@ -1,0 +1,21 @@
+type Reading { name: string, value: i64 }
+const COUNT: i64 = 2;
+
+fn lookup<T, const N: i64>(entries: [T; N], index: i64) -> T {
+    return entries[index];
+}
+
+mut readings: [Reading; COUNT] = [
+    Reading { name: "空\0\r\n", value: 3 },
+    Reading { name: "海", value: 7 },
+];
+saved: = readings;
+readings[0] = Reading { name: "風", value: 9 };
+
+before: = lookup(saved, 0);
+after: = lookup::<Reading, COUNT>(readings, 0);
+print(before.name);
+print(before.value);
+print(after.name);
+print(after.value);
+print(lookup(saved, COUNT).name);

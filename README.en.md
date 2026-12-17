@@ -30,6 +30,8 @@ python3 scripts/project_images.py --binary /path/to/cerune
 
 In the [generic call example](cases/generic_quotient.ceru), `first(values)` and `first::<i64, 2>(values)` call the same specialization. The program prints `9` once and stops at `numerator / denominator` inside `quotient`. [Replaying either image](https://github.com/Cerune-Lang/Cerune/pull/591) must preserve [the order of all three calls and the stop site](cases/generic_quotient.json).
 
+In the [array of readings](cases/record_array_index.ceru), the first entry changes from `空` (3) to `風` (9) after a copy. The copy keeps the original name, including its trailing NUL, CR and LF. A third call to `lookup` uses `COUNT` as an index. [The expected trace](cases/record_array_index.json) ends at `entries[index]` because the only valid indices are 0 and 1.
+
 [Copying a reading](cases/record_copy.ceru) replaces an array inside a report and checks that the original still contains `[2, 3]`. [Updating a position](cases/record_order.ceru) declares `x, y` and supplies values in the order `y, x`. The expected output is `base` followed by `y`, then integer overflow in the addition for `y`. Evaluating `x` first would cause division by zero.
 
 [Classifying a reading](cases/enum_match.ceru) uses `concat` to print the station name. It skips the guard for a missing sample and calls it once each for 7 and -1. [Checking a ratio](cases/enum_guard.ceru) has two divisions by zero. It must print `unknown` and `0` in order, then stop at `12 / divisor` inside the guard.

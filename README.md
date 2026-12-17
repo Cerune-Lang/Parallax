@@ -30,6 +30,8 @@ python3 scripts/project_images.py --binary /path/to/cerune
 
 [型引数の例](cases/generic_quotient.ceru)では `first(values)` と `first::<i64, 2>(values)` が同じ関数を呼びます。`9` を一度表示し、`quotient` の `numerator / denominator` で止まります。[保存後の実行](https://github.com/Cerune-Lang/Cerune/pull/591)でも[3回の呼出し順と停止位置](cases/generic_quotient.json)を照合します。
 
+[観測値を並べた例](cases/record_array_index.ceru)では、配列のコピーを取ってから先頭を「空」(3) から「風」(9) に変えます。コピーには「空」に続く NUL・CR・LF も残ります。添字は 0 と 1 だけが有効です。3回目の `lookup` に配列の長さ `COUNT` を渡すと、[期待どおりの位置](cases/record_array_index.json) `entries[index]` で止まります。
+
 [観測値のコピー](cases/record_copy.ceru)では、記録の中の配列を更新し、コピー元には `[2, 3]` が残ることを確認します。[座標の更新](cases/record_order.ceru)では `x, y` の順で宣言したフィールドに `y, x` の順で値を指定します。出力が `base`、`y` の順で、`y` の加算で桁あふれになると合格です。`x` を先に計算するとゼロ除算になります。
 
 [計測値の判定](cases/enum_match.ceru)では測定地点を `concat` で表示します。欠測のときは条件の関数を飛ばし、7 と -1 のときだけ一度ずつ呼びます。[比率の判定](cases/enum_guard.ceru)ではゼロ除算が2か所にあります。`unknown`、`0` の順に表示して、条件の中の `12 / divisor` で停止すると合格です。
