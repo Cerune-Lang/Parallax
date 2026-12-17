@@ -1,0 +1,18 @@
+type Reading { value: i64 }
+
+fn positive(sample: Reading) -> bool {
+    print(sample.value);
+    return sample.value > 0;
+}
+
+fn observe(enabled: bool, divisor: i64, visible: bool) -> void {
+    if enabled && positive(Reading { value: 12 / divisor }) && visible {
+        label: = "shown";
+        print(label);
+    }
+}
+
+observe(false, 0, true);
+observe(true, 3, false);
+observe(true, 2, true);
+observe(true, 0, false);
