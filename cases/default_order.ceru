@@ -1,0 +1,18 @@
+fn note(n: i64) -> i64 {
+    print(n);
+    return n;
+}
+
+type Sample {
+    first: i64 = note(1),
+    second: i64,
+    third: i64 = note(3),
+    fourth: i64,
+}
+
+sample: = Sample { fourth: note(4), second: note(2) };
+copy: = Sample { ..sample, second: note(8) };
+print(copy.first);
+print(copy.second);
+print(copy.third);
+print(sample.second);
