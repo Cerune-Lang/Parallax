@@ -108,10 +108,11 @@ def expand(cases):
             yield MatrixWrite(case.kind, case.values, 0, case.index)
 
 
-def element_replays(cases):
-    """Keep the same writes and stop sites, with scalar output supported by both loaders."""
-    return [replace(case, print_elements=True) for case in cases
-            if isinstance(case, ArrayCase)]
+def image_groups(cases):
+    """Use both output forms on the same inputs. Nested writes still run from source."""
+    whole = [case for case in cases if isinstance(case, ArrayCase)]
+    nested = [case for case in cases if isinstance(case, MatrixWrite)]
+    return whole, [replace(case, print_elements=True) for case in whole], nested
 
 
 def decode(text):
@@ -148,7 +149,7 @@ def main():
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_arrays.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Compare the eight routes and trace-v1 sites")
     parser.add_argument("--verify-images", action="store_true",
-                        help="Also replay one-dimensional fixed and dynamic arrays with per-element output")
+                        help="Also replay one-dimensional fixed and dynamic arrays with whole-array and per-element output")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -159,10 +160,13 @@ def main():
         if output.returncode or output.stderr:
             raise ValueError(f"generator failure: {output.stderr[:300]!r}")
         cases = list(expand(decode(output.stdout.decode("utf-8"))))
-        status = check_generated(binary, cases, "array", args.with_ssa)
-        if args.verify_images:
-            status |= check_generated(binary, element_replays(cases), "array-elements",
-                                      args.with_ssa, verify_images=True)
+        if not args.verify_images:
+            return check_generated(binary, cases, "array", args.with_ssa)
+        whole, elements, nested = image_groups(cases)
+        status = check_generated(binary, whole, "array", args.with_ssa, verify_images=True)
+        status |= check_generated(binary, elements, "array-elements",
+                                  args.with_ssa, verify_images=True)
+        status |= check_generated(binary, nested, "array-nested", args.with_ssa)
         return status
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"FAIL array generator: {exc}", file=sys.stderr)

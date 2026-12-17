@@ -32,4 +32,11 @@ Tested on Windows with [Cerune 8ebd2d91](https://github.com/Cerune-Lang/Cerune/c
 
 ## Replay fixed and dynamic arrays
 
-Add `--verify-images` to run the 60 cases and then reuse all 40 one-dimensional inputs, 20 fixed arrays and 20 dynamic arrays. Print the three original elements and then the three copied elements, one per line. Printing a whole array requires a helper that the image formats cannot yet save. The writes and indices stay the same. Compare these per-element programs on all selected source routes and both saved images. An invalid index must still stop the program before division by zero on the right-hand side.
+With `--verify-images` each of the 40 one-dimensional cases (20 fixed and 20 dynamic) runs twice. Compare the selected source routes with saved IR and saved VM for each form.
+
+| Output | Example after writing 44 to the second element of the original |
+| --- | --- |
+| Whole arrays | Two lines, `[1, 44, 3]` and `[1, 2, 3]` |
+| Individual elements | 1, 44, 3, 1, 2, 3 on six lines |
+
+An invalid index must stop the write before division by zero on the right-hand side, with the same stop site and prior output. The 20 two-dimensional cases continue to run on the source routes.
