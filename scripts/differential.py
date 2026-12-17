@@ -129,13 +129,16 @@ def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_
     routes = execution_routes(verify_ssa, include_ssa=include_ssa)
     trace = verify_ssa or verify_images
     span = stop_span(case.read_bytes(), spec) if trace else None
+    file_id = spec.get("file_id", 0)
+    if type(file_id) is not int or file_id < 0:
+        raise ValueError("file_id must be a non-negative integer")
     reference = None
     failures = 0
     for command, flags in routes:
         args = [str(binary), command, str(case.resolve()), *flags]
         label = " ".join([command, *flags])
         try:
-            records = checked_run(args, spec, timeout, span, trace=trace)
+            records = checked_run(args, spec, timeout, span, trace=trace, file_id=file_id)
             if command == "run":
                 reference = records
             elif records != reference:

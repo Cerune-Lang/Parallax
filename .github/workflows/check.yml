@@ -39,6 +39,10 @@ jobs:
         run: python3 parallax/scripts/differential.py --binary cerune/target/debug/cerune --cases parallax/benchmarks/llm/semantics_v2
       - name: Compare execution routes
         run: python3 parallax/scripts/differential.py --binary cerune/target/debug/cerune --cases parallax/cases --verify-ssa --verify-images
+      - name: Check borrowed UTF-8 fields and the entry file of an invalid slice
+        run: python3 parallax/scripts/differential.py --binary cerune/target/debug/cerune --cases parallax/modules --verify-ssa
+      - name: Compare 223 byte ranges with strict UTF-8 decoding
+        run: python3 parallax/scripts/utf8_slices.py --binary cerune/target/debug/cerune
       - name: Check stop locations across project files and saved programs
         run: python3 parallax/scripts/project_images.py --binary cerune/target/debug/cerune
       - name: Deterministic arithmetic campaign

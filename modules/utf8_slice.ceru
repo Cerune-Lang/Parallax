@@ -1,0 +1,16 @@
+import "std:string" as text;
+
+fn name(borrow row: [u8]) -> string {
+    return match text::try_from_utf8_slice(borrow row[1 .. 7]) {
+        text::FromUtf8::Ok { text: value } => value,
+        text::FromUtf8::Invalid { offset: at } => "invalid",
+    };
+}
+
+mut record: [u8; 10] = [255u8, 255u8, 230u8, 176u8, 180u8, 0u8, 13u8, 10u8, 255u8, 255u8];
+saved: = name(borrow record[1 .. 9]);
+record[2] = 65u8;
+print(saved);
+print(text::validate_utf8_slice(borrow record[2 .. 8]));
+print(text::validate_utf8_slice(borrow record[10 .. 10]));
+print(saved);

@@ -1,0 +1,10 @@
+import "std:string" as text;
+
+fn field(borrow row: [u8], end: i64) -> void {
+    print(text::try_from_utf8_slice(borrow row[1 .. end]));
+    print("after");
+}
+
+line: [u8; 7] = [0u8, 0u8, 65u8, 230u8, 176u8, 180u8, 0u8];
+field(borrow line[1 .. 6], 4);
+field(borrow line[1 .. 6], 6);
