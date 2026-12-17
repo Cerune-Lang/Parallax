@@ -35,8 +35,8 @@ def stop_span(source, spec):
     return start, start + len(expression)
 
 
-def check_history(result, records, spec, span):
-    """Match this single-file program's final event to the source and CLI."""
+def check_history(result, records, spec, span, *, file_id=0):
+    """Match the final event to the expected source file, expression and CLI."""
     if any(not isinstance(event, dict) for event in records):
         raise ValueError("invalid trace event")
     if not records or records[-1] != {"schema": "trace-v1", "event": "end", "status": "complete"}:
@@ -65,10 +65,12 @@ def check_history(result, records, spec, span):
     stop = stops[0]
     start, end = span
     node = stop.get("node")
-    if (type(node) is not int or node < 0 or stop.get("file") != 0
+    if (type(node) is not int or node < 0
+            or type(stop.get("file")) is not int or stop["file"] != file_id
             or stop.get("code") != spec["code"] or (stop.get("start"), stop.get("end")) != span):
         raise ValueError("stop differs from expected expression or reason")
-    diagnostic = f"cerune: runtime-v1 code={spec['code']} node={node} bytes={start}..{end}\n"
+    location = f" file={file_id}" if file_id else ""
+    diagnostic = f"cerune: runtime-v1 code={spec['code']} node={node}{location} bytes={start}..{end}\n"
     if result.stderr != diagnostic.encode():
         raise ValueError("runtime-v1 and trace-v1 disagree")
 
@@ -82,7 +84,7 @@ def execution_routes(verify_ssa, *, include_ssa=False):
     return routes
 
 
-def checked_run(args, spec, timeout, span, *, trace):
+def checked_run(args, spec, timeout, span, *, trace, file_id=0):
     args = [*args, "--diagnostic-format", "runtime-v1"]
     result = execute(args, timeout)
     if not compare_result(result, spec):
@@ -96,7 +98,7 @@ def checked_run(args, spec, timeout, span, *, trace):
                 observed.returncode, observed.stdout, observed.stderr):
             raise ValueError("tracing changed the result")
         records = [json.loads(line) for line in path.read_bytes().splitlines()]
-    check_history(result, records, spec, span)
+    check_history(result, records, spec, span, file_id=file_id)
     return records
 
 

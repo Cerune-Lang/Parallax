@@ -15,6 +15,7 @@ Cerune CLI と Python 3.10 以降を用意します。GitHub Actions は Cerune 
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
+python3 scripts/project_images.py --binary /path/to/cerune
 ```
 
 | コマンド | 比較するもの |
@@ -24,6 +25,8 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-images` | 通常の3通りと保存した IR・VM で、出力、診断、記録の有無、イベント列を照合。`--verify-ssa` を併用すると8通りと保存した2通りを比較 |
 
 [Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/73a430fe74c51de825d834456af5218f9f07b592)で、16例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+
+[登録アプリの試験](scripts/project_images.py)は [Cerune の複数ファイル対応](https://github.com/Cerune-Lang/Cerune/pull/578)を使います。東西の観測所の `rate.ceru` に、同じバイト位置で `12 / n` を計算する関数を置きます。両方の引数が 0 なら先に呼ぶ東側（ファイル2）、西だけ 0 なら西側（ファイル3）で停止します。どちらも直前の表示は `計測` です。ソース8通りと、元ファイルを削除してから実行する IR・VM で、停止したファイルまで照合します。
 
 [文字列をコピーする例](cases/retained_text.ceru)では、`a` と `桜` を連結してコピーを取り、元の変数に `a桜!` を再代入して表示します。コピーには `a桜` の4バイトだけが残るため、[添字4の読取り](cases/retained_text.json)で停止します。
 

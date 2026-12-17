@@ -15,6 +15,7 @@ Use the Cerune CLI and Python 3.10 or newer. GitHub Actions builds Cerune from `
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
+python3 scripts/project_images.py --binary /path/to/cerune
 ```
 
 | Command | What it checks |
@@ -24,6 +25,8 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
 [Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/73a430fe74c51de825d834456af5218f9f07b592) can save all sixteen cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+
+The [project test](scripts/project_images.py) uses [multi-file images in Cerune](https://github.com/Cerune-Lang/Cerune/pull/578). Two stations each have a `rate.ceru` with `12 / n` at the same byte offset. If both arguments are zero, evaluation stops in the east file (2) first. If only the west argument is zero, it stops in the west file (3). Both print `計測` before they stop. The test checks the file ID on all eight source runs and on saved IR and VM programs after deleting the sources.
 
 The [string copy case](cases/retained_text.ceru) joins `a` and `桜`, makes a copy, then reassigns and prints `a桜!`. The copy still holds only the four bytes of `a桜`, so [reading index 4](cases/retained_text.json) stops execution.
 
