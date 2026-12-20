@@ -1,0 +1,11 @@
+type Gauge { coast: string, heights: [i64] }
+
+mut readings: [Gauge] = array_copy([
+    Gauge { coast: concat("北", "浜"), heights: array_copy([81, 96]) },
+]);
+low_tide: = readings;
+readings[0] = Gauge { ..readings[0], heights: array_copy([142, 151]) };
+print(readings[0].coast);
+print(readings[0].heights[1]);
+print(low_tide[0].heights[1]);
+print(low_tide[0].heights[2]);
