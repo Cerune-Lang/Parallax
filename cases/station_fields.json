@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "integer-conversion-out-of-range",
+  "stdout": "北浜\n南西\n北東\n",
+  "expression": "morning[0].wind[6]"
+}
