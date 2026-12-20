@@ -97,6 +97,35 @@ class MatrixWrite:
         return failure("row\ncolumn\nrhs\n", "1 / 0", "division-by-zero")
 
 
+@dataclass(frozen=True)
+class RecordRead:
+    values: tuple
+    appended: int
+    index: int
+
+    def source(self):
+        entries = ", ".join(f"Sample {{ seq: {i}, value: {v} }}"
+                            for i, v in enumerate(self.values))
+        return "\n".join([
+            "type Sample { seq: i64, value: i64 }",
+            f"mut samples: [Sample] = array_copy([{entries}]);",
+            "snapshot: = samples;",
+            f"array_reserve(samples, {len(self.values) + 1});",
+            f"print(array_try_push(samples, Sample {{ seq: {len(self.values)}, value: {self.appended} }}));",
+            f"print(samples[{self.index}]);",
+            f"print(snapshot[{self.index}]);",
+            "",
+        ])
+
+    def oracle(self):
+        stdout = "true\n"
+        for name, values in [("samples", (*self.values, self.appended)), ("snapshot", self.values)]:
+            if not 0 <= self.index < len(values):
+                return failure(stdout, f"{name}[{self.index}]")
+            stdout += f"{{seq: {self.index}, value: {values[self.index]}}}\n"
+        return {"kind": "success", "stdout": stdout}
+
+
 def expand(cases):
     """Preserve the original cases and reuse their inputs at competing stop sites."""
     yield from cases
@@ -149,7 +178,7 @@ def main():
     parser.add_argument("--generator", type=Path, default=Path("cerune/generate_arrays.ceru"))
     parser.add_argument("--with-ssa", action="store_true", help="Compare the eight routes and trace-v1 sites")
     parser.add_argument("--verify-images", action="store_true",
-                        help="Replay saved IR and VM for both output forms and for row, column and RHS stops")
+                        help="Replay both output forms, matrix writes and record reads after an append")
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file():
@@ -163,8 +192,12 @@ def main():
         if not args.verify_images:
             return check_generated(binary, cases, "array", args.with_ssa)
         whole, elements, nested = image_groups(cases)
+        # Reuse dynamic reads at a valid index, -1 and the old length.
+        records = [RecordRead(c.values, c.replacement, c.index)
+                   for c in whole if c.kind == 1 and c.mode in (2, 3, 4)]
         status = 0
-        for group, name in ((whole, "array"), (elements, "array-elements"), (nested, "array-nested")):
+        for group, name in ((whole, "array"), (elements, "array-elements"),
+                            (nested, "array-nested"), (records, "array-records")):
             status |= check_generated(binary, group, name, args.with_ssa, verify_images=True)
         return status
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:

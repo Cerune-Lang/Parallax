@@ -43,6 +43,8 @@ In the [generic call example](cases/generic_quotient.ceru), `first(values)` and 
 
 In the [array of readings](cases/record_array_index.ceru), the first entry changes from `空` (3) to `風` (9) after a copy. The copy keeps the original name, including its trailing NUL, CR and LF. A third call to `lookup` uses `COUNT` as an index. [The expected trace](cases/record_array_index.json) ends at `entries[index]` because the only valid indices are 0 and 1.
 
+In the [append case](cases/reserved_samples.ceru), the first push returns `false` because the array is full. Reserving two entries makes the retry return `true`. Changing the first reading from 3 to 5 leaves the copy with just its original entry. After printing both arrays, the program [stops on the second entry](cases/reserved_samples.json) at `snapshot[1]`. Cerune v0.12.0 runs all eight source routes. Saved IR and VM replay requires [Cerune #621](https://github.com/Cerune-Lang/Cerune/pull/621) or later.
+
 The [counter rollover case](cases/rollover.ceru) uses a computed array length to hold the last two `u64` values and zero. Adding one to the maximum with `wrapping_add` produces zero. After printing all three values, ordinary addition [must stop](cases/rollover.json) at `samples[1] + 1u64`. Cerune v0.12.0 supports the eight runs from source. Replaying this example with `--verify-images` requires [Cerune #620](https://github.com/Cerune-Lang/Cerune/pull/620) or later.
 
 [Copying a reading](cases/record_copy.ceru) replaces an array inside a report and checks that the original still contains `[2, 3]`. [Updating a position](cases/record_order.ceru) declares `x, y` and supplies values in the order `y, x`. The expected output is `base` followed by `y`, then integer overflow in the addition for `y`. Evaluating `x` first would cause division by zero.
@@ -75,7 +77,7 @@ CI also generates these inputs in Cerune and checks them with `--with-ssa --veri
 
 The [fixed string array](cases/label_update.ceru) changes the original and prints the copy’s 「火曜」 followed by the original’s 「月曜日」. The [dynamic array](cases/sky_copy.ceru) prints 「青空」 and 「雲」, then stops at the attempt to read a second element from the copy.
 
-[Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop. For all 40 one-dimensional cases, we compare source execution and saved IR and VM with both whole-array and per-element output. The other 20 replay matrix writes and check whether they stop at the row, column or right-hand side.
+[Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop. For all 40 one-dimensional cases, we compare source execution and saved IR and VM with both whole-array and per-element output. The other 20 replay matrix writes and check whether they stop at the row, column or right-hand side. Six more cases read the same index from the updated array and its copy after appending a fourth reading.
 
 [Seeded arithmetic, expression and branch checks](docs/seeded-testing.md) reduce operands while preserving errors in the reported stop location. [Twenty call cases](docs/cerune-calls.en.md) check which argument failed. [Thirty-six loop cases](docs/cerune-stateful-loops.en.md) check which iteration stopped. Coverage of generated backends and safety evaluation remain open.
 

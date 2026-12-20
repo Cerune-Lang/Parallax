@@ -1,0 +1,17 @@
+type Sample {
+    at: i64,
+    delta: i64,
+}
+
+const NEXT: i64 = 1 + 1;
+mut trail: [Sample] = array_copy([Sample { at: 1, delta: 3 }]);
+snapshot: = trail;
+point: = Sample { at: NEXT, delta: -4 };
+
+print(array_try_push(trail, point));
+array_reserve(trail, NEXT);
+print(array_try_push(trail, point));
+trail[0] = Sample { at: 1, delta: 5 };
+print(trail);
+print(snapshot);
+print(snapshot[1].delta);

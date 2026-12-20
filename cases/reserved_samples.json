@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "array-index-out-of-bounds",
+  "stdout": "false\ntrue\n[{at: 1, delta: 5}, {at: 2, delta: -4}]\n[{at: 1, delta: 3}]\n",
+  "expression": "snapshot[1]"
+}
