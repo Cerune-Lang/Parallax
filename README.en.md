@@ -59,6 +59,8 @@ The [counter rollover case](cases/rollover.ceru) uses a computed array length to
 
 The [project test](scripts/project_images.py) uses [multi-file images in Cerune](https://github.com/Cerune-Lang/Cerune/pull/578). Two stations each have a `rate.ceru` with `12 / n` at the same byte offset. If both arguments are zero, evaluation stops in the east file (2) first. If only the west argument is zero, it stops in the west file (3). Both print `計測` before they stop. The test checks the file ID on all eight source runs and on saved IR and VM programs after deleting the sources.
 
+Three more cases use [bundled imports](https://github.com/Cerune-Lang/Cerune/pull/626). The east station imports `std:option`, giving the declaration file ID 3 and the west station ID 4. We check all eight recorded uses of the type against byte ranges counted in the original files. Two zeroes stop in the east. A zero only in the west stops there. When the west station receives `None`, it uses 2, giving `12 / 3 + 12 / 2` or 10.
+
 The [string copy case](cases/retained_text.ceru) joins `a` and `桜`, makes a copy, then reassigns and prints `a桜!`. The copy still holds only the four bytes of `a桜`, so [reading index 4](cases/retained_text.json) stops execution.
 
 In the [iteration example](cases/array_iteration.ceru), the first iteration changes the last price from 80 to 90 and `continue` skips 250. The loop reads a snapshot, so the total is 120 + 80 = 200. Reading the original array after the loop yields 90.

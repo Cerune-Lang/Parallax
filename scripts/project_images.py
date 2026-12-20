@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Distinguish stops at identical offsets in two files, including after replay."""
 import argparse
+import json
+import re
 from pathlib import Path
 import tempfile
 
@@ -18,16 +20,36 @@ entry = "src/main.ceru"
 ROUTES = ("hir", "mir", "ssa", "vm", *PASSES)
 
 
-def write_sources(root, east, west):
+OPTION_RATE = """import "std:option" as o;
+pub fn rate(input: o::Option<i64>) -> i64 {
+    n: i64 = match input {
+        o::Option::<i64>::Some { value: k } => k,
+        o::Option::<i64>::None {} => 2,
+    };
+    return 12 / n;
+}
+"""
+
+
+def option(value):
+    if value is None:
+        return "opt::Option::<i64>::None {}"
+    return f"opt::Option::<i64>::Some {{ value: {value} }}"
+
+
+def write_sources(root, east, west, bundled):
     (root / "Cerune.toml").write_bytes(MANIFEST.encode())
+    rate = OPTION_RATE if bundled else "pub fn rate(n: i64) -> i64 { return 12 / n; }\n"
     for station, label in (("east", "東"), ("west", "西")):
         module = root / "src" / station / "rate.ceru"
         module.parent.mkdir(parents=True)
-        module.write_bytes((f"// {label}\r\n"
-                            "pub fn rate(n: i64) -> i64 { return 12 / n; }\r\n").encode())
+        module.write_bytes((f"// {label}\n" + rate).replace("\n", "\r\n").encode())
+    if bundled:
+        east, west = option(east), option(west)
+    extra = 'import "std:option" as opt;\n' if bundled else ""
     main = f"""import "east/rate.ceru" as east;
 import "west/rate.ceru" as west;
-
+{extra}
 fn main() -> void {{
     print("計測");
     print(east::rate({east}) + west::rate({west}));
@@ -36,12 +58,38 @@ fn main() -> void {{
     (root / "src/main.ceru").write_bytes(main.encode())
 
 
-def check_project(binary, east, west, expected_file):
+def check_bundled_image(path, root):
+    image = json.loads(path.read_bytes())
+    files = [(f["id"], f["name"], f.get("standard_version")) for f in image["imports"]]
+    if files != [(2, "src/east/rate.ceru", None), (3, "std:option", 1),
+                 (4, "src/west/rate.ceru", None)]:
+        raise ValueError("expected a single bundled source between the two stations")
+    origin, = image["generic_origins"]
+    definition = origin["definition"]
+    text = image["imports"][1]["text"].encode()
+    declaration = text[definition["start"]:definition["end"]]
+    expected_declaration = b"enum Option<T> { None, Some { value: T } }"
+    if definition["file"] != 3 or declaration != expected_declaration:
+        raise ValueError("wrong bundled Option declaration")
+
+    # Compute byte ranges independently in the original files, including CRLF and 東/西.
+    expected = []
+    for file_id, name in [(1, "src/main.ceru"), (2, "src/east/rate.ceru"), (4, "src/west/rate.ceru")]:
+        source = (root / name).read_bytes()
+        for match in re.finditer(rb"(?:opt|o)::Option(?:<i64>|::<i64>::(?:Some|None))", source):
+            expected.append((file_id, *match.span()))
+    sites = [call["span"] for call in origin["calls"]]
+    actual = [(s["file"], s["start"], s["end"]) for s in sites]
+    if len(expected) != 8 or sorted(actual) != expected:
+        raise ValueError("wrong uses of the shared Option type")
+
+
+def check_project(binary, east, west, expected_file, *, bundled=False):
     with tempfile.TemporaryDirectory(prefix="parallax-images-") as output:
         images = {route: Path(output) / f"{route}.json" for route in ("ir", "vm")}
         with tempfile.TemporaryDirectory(prefix="parallax-sources-") as folder:
             root = Path(folder)
-            write_sources(root, east, west)
+            write_sources(root, east, west, bundled)
             args = ["read", "--manifest", root / "Cerune.toml", "--allow-read", root]
             if expected_file:
                 spec = dict(kind="failure", code="division-by-zero", stdout="計測\n",
@@ -64,6 +112,8 @@ def check_project(binary, east, west, expected_file):
                                   "--include-sources", "-o", path], 10)
                 if result.returncode or result.stdout or result.stderr or not path.is_file():
                     raise ValueError(f"project build {route} failed (exit {result.returncode})")
+                if bundled:
+                    check_bundled_image(path, root)
         # Only the saved programs remain. The two source directories are gone.
         for route, path in images.items():
             events = checked_run([binary, "run-image", route, path], spec, 10, span,
@@ -80,6 +130,10 @@ def main():
     for east, west, expected_file in [(0, 0, 2), (3, 0, 3), (3, 2, 0)]:
         check_project(binary, east, west, expected_file)
         print(f"PASS east={east} west={west} across {len(ROUTES)} routes and two saved programs")
+    # The first station now loads std:option (file 3). The west file moves to 4.
+    for east, west, expected_file in [(0, 0, 2), (3, 0, 4), (3, None, 0)]:
+        check_project(binary, east, west, expected_file, bundled=True)
+        print(f"PASS std:option east={east} west={west} across {len(ROUTES)} routes and two saved programs")
 
 
 if __name__ == "__main__":
