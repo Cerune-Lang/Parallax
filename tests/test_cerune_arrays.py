@@ -5,7 +5,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from cerune_arrays import ArrayCase, MatrixWrite, COUNT, decode, expand, image_groups, main
+from cerune_arrays import ArrayCase, MatrixWrite, RecordRead, COUNT, decode, expand, image_groups, main
 from differential import check_history, stop_span
 
 
@@ -58,15 +58,38 @@ class ArrayTests(unittest.TestCase):
                 self.assertEqual(case.oracle(), original.oracle())
         self.assertIn("print(saved);", full[0].source())
 
+    def test_appending_a_record_extends_only_the_original(self):
+        for index, value in enumerate((8, -3, 20)):
+            case = RecordRead((8, -3, 20), 7, index)
+            self.assertEqual(case.oracle(), {
+                "kind": "success", "stdout": "true\n" + f"{{seq: {index}, value: {value}}}\n" * 2,
+            })
+        for index, stdout, expression in [
+            (-1, "true\n", "samples[-1]"),
+            (3, "true\n{seq: 3, value: 7}\n", "snapshot[3]"),
+        ]:
+            case = RecordRead((8, -3, 20), 7, index)
+            self.assertEqual(case.oracle(), {
+                "kind": "failure", "stdout": stdout,
+                "code": "array-index-out-of-bounds", "expression": expression,
+            })
+            source = case.source().encode()
+            start, end = stop_span(source, case.oracle())
+            self.assertEqual(source[start:end].decode(), expression)
+
     def test_image_flag_covers_all_groups_even_after_a_discrepancy(self):
         output = subprocess.CompletedProcess([], 0, protocol(rows()).encode(), b"")
         with patch.object(sys, "argv", ["cerune_arrays", "--binary", sys.executable,
                                         "--verify-images", "--with-ssa"]), \
              patch("cerune_arrays.subprocess.run", return_value=output), \
-             patch("cerune_arrays.check_generated", side_effect=[1, 0, 0]) as check:
+             patch("cerune_arrays.check_generated", side_effect=[1, 0, 0, 0]) as check:
             self.assertEqual(main(), 1)
         self.assertEqual([(c.args[2], len(c.args[1])) for c in check.call_args_list],
-                         [("array", 40), ("array-elements", 40), ("array-nested", 20)])
+                         [("array", 40), ("array-elements", 40), ("array-nested", 20),
+                          ("array-records", 6)])
+        records = check.call_args_list[-1].args[1]
+        self.assertCountEqual([r.index for r in records], [1, -1, 3] * 2)
+        self.assertTrue(all(r.values == (1, 2, 3) and r.appended == 44 for r in records))
         for invocation in check.call_args_list:
             self.assertTrue(invocation.args[3])
             self.assertTrue(invocation.kwargs["verify_images"])

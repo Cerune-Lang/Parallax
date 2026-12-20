@@ -77,7 +77,7 @@ CI also generates these inputs in Cerune and checks them with `--with-ssa --veri
 
 The [fixed string array](cases/label_update.ceru) changes the original and prints the copy’s 「火曜」 followed by the original’s 「月曜日」. The [dynamic array](cases/sky_copy.ceru) prints 「青空」 and 「雲」, then stops at the attempt to read a second element from the copy.
 
-[Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop. For all 40 one-dimensional cases, we compare source execution and saved IR and VM with both whole-array and per-element output. The other 20 replay matrix writes and check whether they stop at the row, column or right-hand side.
+[Sixty array cases](docs/cerune-arrays.en.md) check which row, column and right-hand calls ran before the stop. For all 40 one-dimensional cases, we compare source execution and saved IR and VM with both whole-array and per-element output. The other 20 replay matrix writes and check whether they stop at the row, column or right-hand side. Six more cases read the same index from the updated array and its copy after appending a fourth reading.
 
 [Seeded arithmetic, expression and branch checks](docs/seeded-testing.md) reduce operands while preserving errors in the reported stop location. [Twenty call cases](docs/cerune-calls.en.md) check which argument failed. [Thirty-six loop cases](docs/cerune-stateful-loops.en.md) check which iteration stopped. Coverage of generated backends and safety evaluation remain open.
 

@@ -39,4 +39,20 @@ With `--verify-images` each of the 40 one-dimensional cases (20 fixed and 20 dyn
 | Whole arrays | Two lines, `[1, 44, 3]` and `[1, 2, 3]` |
 | Individual elements | 1, 44, 3, 1, 2, 3 on six lines |
 
-An invalid index must stop the write before division by zero on the right-hand side, with the same stop site and prior output. For the 20 matrix writes, the test also removes the temporary source copy and replays the saved IR and VM. An invalid row prints only `row`. An invalid column prints through `column`. Two valid indices reach `rhs` and stop at division by zero. The 100 replays per format (40 cases × 2 output forms + 20 matrix writes) check stop reasons, locations, prior output and event history.
+An invalid index must stop the write before division by zero on the right-hand side, with the same stop site and prior output. For the 20 matrix writes, the test also removes the temporary source copy and replays the saved IR and VM. An invalid row prints only `row`. An invalid column prints through `column`. Two valid indices reach `rhs` and stop at division by zero.
+
+### Reading a record after an append
+
+Reuse the values and indices from the [generator](../cerune/generate_arrays.ceru) for dynamic reads. Copy three readings into `snapshot`, reserve four entries in `samples` and append one reading. After printing `true` for the successful push, read both arrays at the same index.
+
+| Index | Expected behavior |
+| --- | --- |
+| 0 through 2 | Print the same sequence number and value twice. |
+| -1 | Stop at the first read, `samples[-1]`. |
+| 3 | Print the new reading, then stop at `snapshot[3]`. |
+
+The fixed seed exercises each outcome twice. With [Cerune #621](https://github.com/Cerune-Lang/Cerune/pull/621) or later, compare output, stop reasons, locations and events for 106 replays per format (40 cases × 2 output forms + 20 matrix writes + 6 record reads).
+
+```sh
+python3 scripts/cerune_arrays.py --binary /path/to/cerune --with-ssa --verify-images
+```
