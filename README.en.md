@@ -78,6 +78,9 @@ CI also generates these inputs in Cerune and checks them with `--with-ssa --veri
 | [Arithmetic](docs/cerune-generator.md) | 12 | Signed integer results |
 | [Nested expressions](docs/cerune-nested-generation.md) | 16 | Overflow in the inner expression and division by zero in either expression |
 | [Short circuits](docs/cerune-control-flow.md) | 24 | Whether the guards skip the right operand or stop at its division by zero |
+| [Integer conversions](cerune/generate_conversions.ceru) | 164 | Check both ends of the shared range for all 64 pairs of eight integer types. In 100 cases one step out of range, check the stop location and prior output. |
+
+Run the [conversion checks](scripts/cerune_conversions.py) with `python3 scripts/cerune_conversions.py --binary /path/to/cerune --with-ssa --verify-images`. For example, converting `i64` to `u8` prints 0 and 255. For −1 and 256, both `u8(value)` and `convert<u8>(value)` must stop at the conversion. Replay requires [Cerune #624](https://github.com/Cerune-Lang/Cerune/pull/624) or later.
 
 The [fixed string array](cases/label_update.ceru) changes the original and prints the copy’s 「火曜」 followed by the original’s 「月曜日」. The [dynamic array](cases/sky_copy.ceru) prints 「青空」 and 「雲」, then stops at the attempt to read a second element from the copy.
 
