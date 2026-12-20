@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "array-index-out-of-bounds",
+  "stdout": "北浜\n151\n96\n",
+  "expression": "low_tide[0].heights[2]"
+}
