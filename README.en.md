@@ -61,6 +61,8 @@ The [project test](scripts/project_images.py) uses [multi-file images in Cerune]
 
 Three more cases use [bundled imports](https://github.com/Cerune-Lang/Cerune/pull/626). The east station imports `std:option`, giving the declaration file ID 3 and the west station ID 4. We check all eight recorded uses of the type against byte ranges counted in the original files. Two zeroes stop in the east. A zero only in the west stops there. When the west station receives `None`, it uses 2, giving `12 / 3 + 12 / 2` or 10.
 
+[Five slice cases](https://github.com/Cerune-Lang/Cerune/pull/627) lend parts of `[0, 3, 2, 0]` to both stations. Passing `[1..2]` east and `[2..3]` west gives 10. An empty slice stops at the station's `ns[0]`. A west end of 5 stops in the caller. When both errors are possible, the empty east slice stops execution first. Every failure prints just `計測`.
+
 The [string copy case](cases/retained_text.ceru) joins `a` and `桜`, makes a copy, then reassigns and prints `a桜!`. The copy still holds only the four bytes of `a桜`, so [reading index 4](cases/retained_text.json) stops execution.
 
 In the [iteration example](cases/array_iteration.ceru), the first iteration changes the last price from 80 to 90 and `continue` skips 250. The loop reads a snapshot, so the total is 120 + 80 = 200. Reading the original array after the loop yields 90.
