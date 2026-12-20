@@ -37,22 +37,31 @@ def option(value):
     return f"opt::Option::<i64>::Some {{ value: {value} }}"
 
 
-def write_sources(root, east, west, bundled):
+def write_sources(root, east, west, mode):
     (root / "Cerune.toml").write_bytes(MANIFEST.encode())
-    rate = OPTION_RATE if bundled else "pub fn rate(n: i64) -> i64 { return 12 / n; }\n"
+    rate = "pub fn rate(n: i64) -> i64 { return 12 / n; }\n"
+    extra = setup = ""
+    if mode == "option":
+        rate = OPTION_RATE
+        east, west = option(east), option(west)
+        extra = 'import "std:option" as opt;\n'
+    elif mode == "slices":
+        rate = "pub fn rate(borrow ns: [i64]) -> i64 { return 12 / ns[0]; }\n"
+        # Each station sees just its own reading. A missing range check can
+        # select a valid element from the backing array even on an empty slice.
+        setup = "samples: [i64; 4] = [0, 3, 2, 0];\n    "
+        east = f"borrow samples[1..{east}]"
+        west = f"borrow samples[2..{west}]"
     for station, label in (("east", "東"), ("west", "西")):
         module = root / "src" / station / "rate.ceru"
         module.parent.mkdir(parents=True)
         module.write_bytes((f"// {label}\n" + rate).replace("\n", "\r\n").encode())
-    if bundled:
-        east, west = option(east), option(west)
-    extra = 'import "std:option" as opt;\n' if bundled else ""
     main = f"""import "east/rate.ceru" as east;
 import "west/rate.ceru" as west;
 {extra}
 fn main() -> void {{
     print("計測");
-    print(east::rate({east}) + west::rate({west}));
+    {setup}print(east::rate({east}) + west::rate({west}));
 }}
 """
     (root / "src/main.ceru").write_bytes(main.encode())
@@ -84,21 +93,31 @@ def check_bundled_image(path, root):
         raise ValueError("wrong uses of the shared Option type")
 
 
-def check_project(binary, east, west, expected_file, *, bundled=False):
+def expected_result(root, mode, expected_file, west):
+    if not expected_file:
+        return dict(kind="success", stdout="計測\n10\n"), None
+    spec = dict(kind="failure", stdout="計測\n")
+    if expected_file == 1:
+        spec.update(code="array-range-out-of-bounds", expression=f"borrow samples[2..{west}]")
+        return spec, stop_span((root / "src/main.ceru").read_bytes(), spec)
+    if mode == "slices":
+        spec.update(code="array-index-out-of-bounds", expression="ns[0]")
+    else:
+        spec.update(code="division-by-zero", expression="12 / n")
+    span = stop_span((root / "src/east/rate.ceru").read_bytes(), spec)
+    if stop_span((root / "src/west/rate.ceru").read_bytes(), spec) != span:
+        raise ValueError("the two stop expressions must have identical byte ranges")
+    return spec, span
+
+
+def check_project(binary, east, west, expected_file, *, mode="scalar"):
     with tempfile.TemporaryDirectory(prefix="parallax-images-") as output:
         images = {route: Path(output) / f"{route}.json" for route in ("ir", "vm")}
         with tempfile.TemporaryDirectory(prefix="parallax-sources-") as folder:
             root = Path(folder)
-            write_sources(root, east, west, bundled)
+            write_sources(root, east, west, mode)
             args = ["read", "--manifest", root / "Cerune.toml", "--allow-read", root]
-            if expected_file:
-                spec = dict(kind="failure", code="division-by-zero", stdout="計測\n",
-                            expression="12 / n")
-                span = stop_span((root / "src/east/rate.ceru").read_bytes(), spec)
-                if stop_span((root / "src/west/rate.ceru").read_bytes(), spec) != span:
-                    raise ValueError("the two stop expressions must have identical byte ranges")
-            else:
-                spec, span = dict(kind="success", stdout="計測\n10\n"), None
+            spec, span = expected_result(root, mode, expected_file, west)
             reference = None
             for route in ROUTES:
                 events = checked_run([binary, "project", "run", *args, "--route", route],
@@ -112,7 +131,7 @@ def check_project(binary, east, west, expected_file, *, bundled=False):
                                   "--include-sources", "-o", path], 10)
                 if result.returncode or result.stdout or result.stderr or not path.is_file():
                     raise ValueError(f"project build {route} failed (exit {result.returncode})")
-                if bundled:
+                if mode == "option":
                     check_bundled_image(path, root)
         # Only the saved programs remain. The two source directories are gone.
         for route, path in images.items():
@@ -132,8 +151,12 @@ def main():
         print(f"PASS east={east} west={west} across {len(ROUTES)} routes and two saved programs")
     # The first station now loads std:option (file 3). The west file moves to 4.
     for east, west, expected_file in [(0, 0, 2), (3, 0, 4), (3, None, 0)]:
-        check_project(binary, east, west, expected_file, bundled=True)
+        check_project(binary, east, west, expected_file, mode="option")
         print(f"PASS std:option east={east} west={west} across {len(ROUTES)} routes and two saved programs")
+    # Empty windows reach the station. An invalid end stops in the caller.
+    for east, west, expected_file in [(1, 2, 2), (2, 2, 3), (2, 5, 1), (1, 5, 2), (2, 3, 0)]:
+        check_project(binary, east, west, expected_file, mode="slices")
+        print(f"PASS samples[1..{east}], [2..{west}] across {len(ROUTES)} routes and two saved programs")
 
 
 if __name__ == "__main__":
