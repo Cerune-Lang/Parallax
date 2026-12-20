@@ -1,0 +1,12 @@
+// Each row has a width, the two signed limits and the unsigned maximum.
+// Shifting the all-ones mask also covers 64 bits without a shift by 64.
+mut width: u64 = 8u64;
+while width <= 64u64 {
+    mask: = (~0u64) >> (64u64 - width);
+    high: = i64(mask >> 1u64);
+    print(width);
+    print(-1 - high);
+    print(high);
+    print(mask);
+    width = width * 2u64;
+}

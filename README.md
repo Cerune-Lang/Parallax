@@ -78,6 +78,9 @@ CI では次の入力も Cerune で作り、`--with-ssa --verify-images` で照�
 | [四則演算](docs/cerune-generator.md) | 12 | 符号付き整数の計算結果 |
 | [入れ子の式](docs/cerune-nested-generation.md) | 16 | 内側での桁あふれ、内側と外側のゼロ除算 |
 | [短絡評価](docs/cerune-control-flow.md) | 24 | 条件に応じてゼロ除算を含む右辺を読み飛ばすか、そこで停止するか |
+| [整数変換](cerune/generate_conversions.ceru) | 164 | 8種類の整数型の全64組で両方の型が表せる最小値と最大値を確認。範囲を1だけ外れる100例で停止位置と直前の出力を照合 |
+
+[整数変換の検査](scripts/cerune_conversions.py)は `python3 scripts/cerune_conversions.py --binary /path/to/cerune --with-ssa --verify-images` で実行できます。例えば `i64` から `u8` への変換では 0 と 255 を表示し、−1 と 256 では `u8(value)` と `convert<u8>(value)` の両方で停止を確認します。保存と再実行には [Cerune #624](https://github.com/Cerune-Lang/Cerune/pull/624) 以降を使います。
 
 [固定長の文字列配列](cases/label_update.ceru)ではコピー元だけを書き換え、コピー先の「火曜」と元の「月曜日」を順に表示します。[動的配列](cases/sky_copy.ceru)でも「青空」「雲」を表示後、コピー先の2個目を読もうとした位置で停止します。
 

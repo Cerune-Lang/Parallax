@@ -61,5 +61,7 @@ jobs:
         run: python3 parallax/scripts/cerune_loops.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate_loops.ceru
       - name: Cerune-generated array semantics
         run: python3 parallax/scripts/cerune_arrays.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate_arrays.ceru
+      - name: Check signed and unsigned integer conversions
+        run: python3 parallax/scripts/cerune_conversions.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate_conversions.ceru
       - name: Cerune-generated function-call semantics
         run: python3 parallax/scripts/cerune_calls.py --with-ssa --verify-images --binary cerune/target/debug/cerune --generator parallax/cerune/generate_calls.ceru
