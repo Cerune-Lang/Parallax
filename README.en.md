@@ -43,6 +43,8 @@ In the [generic call example](cases/generic_quotient.ceru), `first(values)` and 
 
 In the [array of readings](cases/record_array_index.ceru), the first entry changes from `空` (3) to `風` (9) after a copy. The copy keeps the original name, including its trailing NUL, CR and LF. A third call to `lookup` uses `COUNT` as an index. [The expected trace](cases/record_array_index.json) ends at `entries[index]` because the only valid indices are 0 and 1.
 
+The [counter rollover case](cases/rollover.ceru) uses a computed array length to hold the last two `u64` values and zero. Adding one to the maximum with `wrapping_add` produces zero. After printing all three values, ordinary addition [must stop](cases/rollover.json) at `samples[1] + 1u64`. Cerune v0.12.0 supports the eight runs from source. Replaying this example with `--verify-images` requires [Cerune #620](https://github.com/Cerune-Lang/Cerune/pull/620) or later.
+
 [Copying a reading](cases/record_copy.ceru) replaces an array inside a report and checks that the original still contains `[2, 3]`. [Updating a position](cases/record_order.ceru) declares `x, y` and supplies values in the order `y, x`. The expected output is `base` followed by `y`, then integer overflow in the addition for `y`. Evaluating `x` first would cause division by zero.
 
 [Classifying a reading](cases/enum_match.ceru) uses `concat` to print the station name. It skips the guard for a missing sample and calls it once each for 7 and -1. [Checking a ratio](cases/enum_guard.ceru) has two divisions by zero. It must print `unknown` and `0` in order, then stop at `12 / divisor` inside the guard.
