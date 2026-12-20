@@ -63,6 +63,8 @@ Three more cases use [bundled imports](https://github.com/Cerune-Lang/Cerune/pul
 
 [Five slice cases](https://github.com/Cerune-Lang/Cerune/pull/627) lend parts of `[0, 3, 2, 0]` to both stations. Passing `[1..2]` east and `[2..3]` west gives 10. An empty slice stops at the station's `ns[0]`. A west end of 5 stops in the caller. When both errors are possible, the empty east slice stops execution first. Every failure prints just `計測`.
 
+[Five NUL-delimited cases](https://github.com/Cerune-Lang/Cerune/pull/628) share `std:bytes` and `std:option` between stations. The NUL after `ABC` is at offset 3 in the east slice. The one after `DE` is at offset 2 in the west slice. Shortening a slice by one byte gives `None`. The example then uses zero for `n` and stops at `12 / n` in file 2 (east) or 5 (west). A west end past the array stops in the caller (file 1) only if the east calculation succeeds.
+
 The [string copy case](cases/retained_text.ceru) joins `a` and `桜`, makes a copy, then reassigns and prints `a桜!`. The copy still holds only the four bytes of `a桜`, so [reading index 4](cases/retained_text.json) stops execution.
 
 In the [iteration example](cases/array_iteration.ceru), the first iteration changes the last price from 80 to 90 and `continue` skips 250. The loop reads a snapshot, so the total is 120 + 80 = 200. Reading the original array after the loop yields 90.

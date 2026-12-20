@@ -31,6 +31,19 @@ pub fn rate(input: o::Option<i64>) -> i64 {
 """
 
 
+BYTE_RATE = """import "std:bytes" as scan;
+import "std:option" as opt;
+pub fn rate(borrow record: [u8]) -> i64 {
+    nul: [u8; 1] = [0];
+    n: i64 = match scan::find(borrow record, borrow nul) {
+        opt::Option::<i64>::Some { value: at } => at,
+        opt::Option::<i64>::None {} => 0,
+    };
+    return 12 / n;
+}
+"""
+
+
 def option(value):
     if value is None:
         return "opt::Option::<i64>::None {}"
@@ -52,6 +65,12 @@ def write_sources(root, east, west, mode):
         setup = "samples: [i64; 4] = [0, 3, 2, 0];\n    "
         east = f"borrow samples[1..{east}]"
         west = f"borrow samples[2..{west}]"
+    elif mode == "bytes":
+        rate = BYTE_RATE
+        # The terminator immediately after a truncated record is outside the loan.
+        setup = "samples: [u8; 8] = [0, 65, 66, 67, 0, 68, 69, 0];\n    "
+        east = f"borrow samples[1..{east}]"
+        west = f"borrow samples[5..{west}]"
     for station, label in (("east", "東"), ("west", "西")):
         module = root / "src" / station / "rate.ceru"
         module.parent.mkdir(parents=True)
@@ -98,7 +117,8 @@ def expected_result(root, mode, expected_file, west):
         return dict(kind="success", stdout="計測\n10\n"), None
     spec = dict(kind="failure", stdout="計測\n")
     if expected_file == 1:
-        spec.update(code="array-range-out-of-bounds", expression=f"borrow samples[2..{west}]")
+        start = 5 if mode == "bytes" else 2
+        spec.update(code="array-range-out-of-bounds", expression=f"borrow samples[{start}..{west}]")
         return spec, stop_span((root / "src/main.ceru").read_bytes(), spec)
     if mode == "slices":
         spec.update(code="array-index-out-of-bounds", expression="ns[0]")
@@ -157,6 +177,10 @@ def main():
     for east, west, expected_file in [(1, 2, 2), (2, 2, 3), (2, 5, 1), (1, 5, 2), (2, 3, 0)]:
         check_project(binary, east, west, expected_file, mode="slices")
         print(f"PASS samples[1..{east}], [2..{west}] across {len(ROUTES)} routes and two saved programs")
+    # East imports std:bytes (3), which imports std:option (4). Both are shared.
+    for east, west, expected_file in [(4, 7, 2), (5, 7, 5), (5, 9, 1), (4, 9, 2), (5, 8, 0)]:
+        check_project(binary, east, west, expected_file, mode="bytes")
+        print(f"PASS bytes[1..{east}], [5..{west}] across {len(ROUTES)} routes and two saved programs")
 
 
 if __name__ == "__main__":
