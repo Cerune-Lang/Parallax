@@ -1,0 +1,14 @@
+// A three-sample window straddles the rollover of a u64 counter.
+const WIDTH: u8 = (RADIUS << 1u8) + 1u8;
+const RADIUS: u8 = 1;
+const LAST: u64 = 18446744073709551615;
+const FIRST: u64 = wrapping_add(LAST, 1u64);
+
+fn inspect(samples: [u64; WIDTH]) -> u64 {
+    print(samples[0]);
+    print(samples[1]);
+    print(samples[2]);
+    return samples[1] + 1u64;
+}
+
+print(inspect([LAST - 1u64, LAST, FIRST]));

@@ -1,0 +1,9 @@
+{
+  "kind": "failure",
+  "code": "integer-overflow",
+  "stdout": "18446744073709551614\n18446744073709551615\n0\n",
+  "expression": "samples[1] + 1u64",
+  "calls": [
+    "inspect"
+  ]
+}
