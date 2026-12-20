@@ -43,6 +43,8 @@ python3 scripts/project_images.py --binary /path/to/cerune
 
 [観測値を並べた例](cases/record_array_index.ceru)では、配列のコピーを取ってから先頭を「空」(3) から「風」(9) に変えます。コピーには「空」に続く NUL・CR・LF も残ります。添字は 0 と 1 だけが有効です。3回目の `lookup` に配列の長さ `COUNT` を渡すと、[期待どおりの位置](cases/record_array_index.json) `entries[index]` で止まります。
 
+[計測値を追加する例](cases/reserved_samples.ceru)では、満杯の配列に追加すると `false`、2件分を予約して再試行すると `true` が返ります。先頭の値を 3 から 5 に変えても、コピーには元の 1 件だけが残ります。両方の配列を表示してから [コピーの2件目](cases/reserved_samples.json) `snapshot[1]` で停止します。v0.12.0 でソースから8通りを試せます。保存した IR・VM の照合には [Cerune #621](https://github.com/Cerune-Lang/Cerune/pull/621) 以降が必要です。
+
 [カウンタが一周する例](cases/rollover.ceru)では、定数式で長さを決めた配列に `u64` の最大値の直前、最大値、`0` を入れます。`wrapping_add` で最大値に 1 を足すと `0` になります。3個の値を表示してから通常の加算で 1 を足すと、[期待どおり](cases/rollover.json) `samples[1] + 1u64` で停止します。v0.12.0 ではソースから8通りを試せます。保存後の照合には [Cerune #620](https://github.com/Cerune-Lang/Cerune/pull/620) 以降が必要です。
 
 [観測値のコピー](cases/record_copy.ceru)では、記録の中の配列を更新し、コピー元には `[2, 3]` が残ることを確認します。[座標の更新](cases/record_order.ceru)では `x, y` の順で宣言したフィールドに `y, x` の順で値を指定します。出力が `base`、`y` の順で、`y` の加算で桁あふれになると合格です。`x` を先に計算するとゼロ除算になります。
