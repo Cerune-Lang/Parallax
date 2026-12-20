@@ -20,6 +20,8 @@ python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
 python3 scripts/project_images.py --binary /path/to/cerune
 ```
 
+[Paletta で生成例を再現する](docs/paletta.md)手順では、四則演算12件と短絡評価24件を6経路で実行し、保存した記録と照合します。
+
 [UTF-8 の照合](scripts/utf8_slices.py)は、日本語や絵文字、途中の NUL、不正な符号列を含む5つの入力から、空の範囲を含めて223通りを切り出します。Python の復号結果と照合し、不正なときは最初の誤りの位置を比べます。 `--verify-images` では開発版の Cerune で各入力を IR・VM に保存し、元のソースを取り除いてから出力と実行記録を照合します。
 
 [標準モジュールの例](modules)はソースから8通り、保存した IR・VM から2通りで実行します。[範囲の試験](modules/utf8_parent.ceru)では、途中で切れた「水」を検出すると `Invalid{offset: 1}` を返し、`after` を表示します。次の呼出しでは、元の配列に収まっていても借りた範囲を1バイト越えた位置で停止します。[期待値](modules/utf8_parent.json)の `file_id` は `import` がある入口ファイルの `1` です。省略すると単一ソースの `0` を使います。再生時にもこの番号と停止位置を確かめます。
