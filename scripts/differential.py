@@ -119,7 +119,7 @@ def check_image(binary, route, case, spec, timeout, span, reference):
             raise ValueError(f"unexpected build result (exit {build.returncode})")
         source.unlink()
         records = checked_run([str(binary), "run-image", route, str(image)],
-                              spec, timeout, span, trace=True)
+                              spec, timeout, span, trace=True, file_id=spec.get("file_id", 0))
         if records != reference:
             raise ValueError("saved event history differs from run")
 
