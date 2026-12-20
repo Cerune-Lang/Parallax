@@ -55,6 +55,9 @@ fn scan(borrow data: [u8]) -> void {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument("--verify-images", action="store_true",
+                        help="replay saved IR and VM images after removing the source")
     args = parser.parse_args()
     cases = [Record(payload) for payload in RECORDS]
-    raise SystemExit(check_generated(args.binary.resolve(), cases, "utf8", verify_ssa=True))
+    raise SystemExit(check_generated(args.binary.resolve(), cases, "utf8", verify_ssa=True,
+                                     verify_images=args.verify_images))

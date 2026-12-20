@@ -58,6 +58,32 @@ class SavedImages(unittest.TestCase):
         self.assertEqual(failures, 1)
         self.assertIn("saved event history differs", reason)
 
+    def test_replay_checks_the_importing_file_number(self):
+        case = self.case.parents[1] / "modules/utf8_parent.ceru"
+        spec = json.loads(case.with_suffix(".json").read_text(encoding="utf-8"))
+        start = case.read_bytes().index(spec["expression"].encode())
+        end = start + len(spec["expression"].encode())
+
+        def fake(args, timeout):
+            if args[1] == "build":
+                Path(args[-1]).write_bytes(b"example")
+                return CompletedProcess(args, 0, b"", b"")
+            # Only the VM replay misreports the entry as an anonymous source.
+            file_id = 0 if args[1:3] == ["run-image", "vm"] else 1
+            if "--trace" in args:
+                stop = dict(schema="trace-v1", event="stop", seq=1, node=4, file=file_id,
+                            code=spec["code"], start=start, end=end)
+                done = dict(schema="trace-v1", event="end", status="complete")
+                Path(args[-1]).write_text(json.dumps(stop) + "\n" + json.dumps(done) + "\n")
+            file = " file=1" if file_id else ""
+            error = f"cerune: runtime-v1 code={spec['code']} node=4{file} bytes={start}..{end}\n"
+            return CompletedProcess(args, 1, spec["stdout"].encode(), error.encode())
+
+        with patch("scripts.differential.execute", side_effect=fake), redirect_stderr(StringIO()) as log:
+            failures = check_case("cerune", case, spec, 1, False, quiet=True, verify_images=True)
+        self.assertEqual(failures, 1)
+        self.assertIn("[run-image vm]: stop differs", log.getvalue())
+
     def test_refusal_requires_the_exact_reason_and_no_partial_file(self):
         reason = "unsupported scalar type"
         self.assertEqual(self.run_check(refusal=reason), (0, ""))
