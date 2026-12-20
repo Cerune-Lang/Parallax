@@ -45,6 +45,8 @@ python3 scripts/project_images.py --binary /path/to/cerune
 
 [計測値を追加する例](cases/reserved_samples.ceru)では、満杯の配列に追加すると `false`、2件分を予約して再試行すると `true` が返ります。先頭の値を 3 から 5 に変えても、コピーには元の 1 件だけが残ります。両方の配列を表示してから [コピーの2件目](cases/reserved_samples.json) `snapshot[1]` で停止します。v0.12.0 でソースから8通りを試せます。保存した IR・VM の照合には [Cerune #621](https://github.com/Cerune-Lang/Cerune/pull/621) 以降が必要です。
 
+[風向を更新する例](cases/station_fields.ceru)は、観測地点「北浜」と風向「北東」を文字列の連結で作り、朝の記録をコピーします。風向だけを「南西」に変えた後も、朝の記録には「北東」が残ります。「北東」の UTF-8 表現は6バイトです。最後に添字6を読むと、[指定した式](cases/station_fields.json)で停止します。ソースの比較は v0.12.0、保存した IR・VM の比較は [Cerune #622](https://github.com/Cerune-Lang/Cerune/pull/622) 以降で試せます。
+
 [カウンタが一周する例](cases/rollover.ceru)では、定数式で長さを決めた配列に `u64` の最大値の直前、最大値、`0` を入れます。`wrapping_add` で最大値に 1 を足すと `0` になります。3個の値を表示してから通常の加算で 1 を足すと、[期待どおり](cases/rollover.json) `samples[1] + 1u64` で停止します。v0.12.0 ではソースから8通りを試せます。保存後の照合には [Cerune #620](https://github.com/Cerune-Lang/Cerune/pull/620) 以降が必要です。
 
 [観測値のコピー](cases/record_copy.ceru)では、記録の中の配列を更新し、コピー元には `[2, 3]` が残ることを確認します。[座標の更新](cases/record_order.ceru)では `x, y` の順で宣言したフィールドに `y, x` の順で値を指定します。出力が `base`、`y` の順で、`y` の加算で桁あふれになると合格です。`x` を先に計算するとゼロ除算になります。

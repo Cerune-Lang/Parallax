@@ -1,0 +1,11 @@
+type Station { coast: string, wind: string }
+
+mut now: [Station] = array_copy([
+    Station { coast: concat("北", "浜"), wind: concat("北", "東") },
+]);
+morning: = now;
+now[0] = Station { ..now[0], wind: concat("南", "西") };
+print(now[0].coast);
+print(now[0].wind);
+print(morning[0].wind);
+print(morning[0].wind[6]);
