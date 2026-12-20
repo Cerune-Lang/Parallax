@@ -1,0 +1,28 @@
+import "std:bytes" as bytes;
+import "std:option" as opt;
+
+fn name_length(borrow row: [u8]) -> i64 {
+    nul: [u8; 1] = [0u8];
+    opt::Option::<i64>::Some { value: stop } = bytes::find(borrow row[0 .. 8], borrow nul) else {
+        return 8;
+    };
+    return stop;
+}
+
+fn offset(borrow row: [u8]) -> i64 {
+    opt::Option::<u64>::Some { value: n } = bytes::read_le(borrow row, 8, 4) else {
+        return -1;
+    };
+    return i64(n);
+}
+
+// An 18-byte COFF symbol between two unrelated bytes. Its value is 0x80000001.
+mut record: [u8; 20] = [
+    255u8, 65u8, 66u8, 67u8, 68u8, 69u8, 70u8, 71u8, 72u8,
+    1u8, 0u8, 0u8, 128u8, 1u8, 0u8, 0u8, 0u8, 3u8, 0u8, 255u8
+];
+print(name_length(borrow record[1 .. 19]));
+print(offset(borrow record[1 .. 13]));
+print(offset(borrow record[1 .. 12]));
+record[5] = 0u8;
+print(name_length(borrow record[1 .. 19]));

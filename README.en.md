@@ -30,7 +30,12 @@ The [standard module examples](modules) run from source in eight configurations.
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
 
-[Cerune development build](https://github.com/Cerune-Lang/Cerune/commit/77a4abbfa521b6dc3bbae10bb5903c5f4cac79ac) can save all twenty-three cases as IR and VM images. The test deletes its temporary source copy before running `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+The suite saves every program in `cases` as IR and VM images, removes the temporary source copy and runs both images with `run-image`. Each image contains the full source. Use fixtures suitable for publication.
+
+### Checking byte positions
+
+- [Read positions](cases/read_positions.ceru) exercises [Cerune’s file read arithmetic](https://github.com/Cerune-Lang/Cerune/pull/612) with a pure function. After a five-byte read, the next byte goes to slot 5. After 8,193 bytes the next request probes for EOF. In the [expected output](cases/read_positions.expected), `0` is the last slot’s offset and `-1` means there is no byte to store.
+- [The COFF example](modules/coff_field.ceru) borrows an 18-byte [Symnexa](https://github.com/Cerune-Lang/Symnexa/pull/17) record with one extra byte on each side. The four bytes following the eight-character name give `2147483649`. If the borrowed range ends one byte early, the function returns `-1` even though the parent array still contains the missing byte.
 
 [The conditional reading](cases/conditional_reading.ceru) tests the order of `enabled && positive(Reading { value: 12 / divisor }) && visible`. The first call skips division by zero because `enabled` is false. The last call stops at `12 / divisor` before checking `visible`. The [expected output](cases/conditional_reading.json) up to that point is `4`, `6`, then `shown`.
 

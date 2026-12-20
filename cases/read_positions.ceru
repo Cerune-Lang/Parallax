@@ -1,0 +1,23 @@
+// A buffer with 8,193 eight-byte slots. The first slot starts at byte 65,536.
+// A negative result means this response cannot supply the requested byte.
+fn destination(done: i64, count: i64, index: i64) -> i64 {
+    if done < 0 || done > 8193 { return -1; }
+    mut request: i64 = 8193 - done;
+    if request > 4096 { request = 4096; }
+    if request == 0 { request = 1; }
+    if count <= 0 || count > request || done + count > 8193 { return -1; }
+    if index < 0 || index >= count { return -1; }
+    total: = done + count;
+    return 65536 + (count - total) * 8 - index * 8;
+}
+
+print(destination(0, 5, 0));
+print(destination(5, 4096, 0));
+print(destination(5, 4096, 4095));
+print(destination(4101, 4092, 0));
+print(destination(4101, 4092, 4091));
+print(destination(8193, 1, 0));
+print(destination(8193, 0, 0));
+print(destination(5, 3, 3));
+print(destination(5, 4097, 0));
+print(destination(5, 9223372036854775807, 0));
