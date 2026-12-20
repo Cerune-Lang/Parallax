@@ -30,7 +30,12 @@ python3 scripts/project_images.py --binary /path/to/cerune
 | `--verify-ssa` | 上記に元の SSA と、定数畳み込み・コピー除去・定数伝播と分岐の簡約・ループ外への移動を1種類ずつ適用した SSA を追加。8通りで記録の有無とイベント列を照合 |
 | `--verify-images` | 通常の3通りと保存した IR・VM で、出力、診断、記録の有無、イベント列を照合。`--verify-ssa` を併用すると8通りと保存した2通りを比較 |
 
-[Cerune の開発版](https://github.com/Cerune-Lang/Cerune/commit/77a4abbfa521b6dc3bbae10bb5903c5f4cac79ac)で、23例すべてを IR と VM に保存できます。試験では一時フォルダに置いたソースのコピーを削除してから `run-image` を実行します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+`cases` の全例を IR と VM に保存し、一時フォルダに置いたソースのコピーを削除してから `run-image` で再生します。保存先にはソース全文が入るため、公開できる試験データを使ってください。
+
+### バイト列を読む位置の比較
+
+- [読取り位置](cases/read_positions.ceru)ではファイルを開かず、[Cerune の読取り計算](https://github.com/Cerune-Lang/Cerune/pull/612)を小さな関数で試します。最初の5バイトの次は添字5に対応する位置から再開します。8,193バイトを受け取った後の1バイトは EOF の確認用です。[期待値](cases/read_positions.expected)の `0` は最後の格納位置、`-1` は格納するバイトがない場合です。
+- [COFF の行](modules/coff_field.ceru)では、[Symnexa](https://github.com/Cerune-Lang/Symnexa/pull/17) が使う18バイトの行を前後に1バイトずつある配列から借ります。8文字の名前の直後にある4バイトを読むと `2147483649` です。借りた範囲が1バイト短いと、元の配列に続きがあっても `-1` を返します。
 
 [測定値を条件式の中で作る例](cases/conditional_reading.ceru)では `enabled && positive(Reading { value: 12 / divisor }) && visible` を左から調べます。最初は `enabled` が偽なので割り算を飛ばします。最後は `visible` を調べる前に `12 / divisor` で停止します。[停止までの出力](cases/conditional_reading.json)は `4`、`6`、`shown` の順です。
 
