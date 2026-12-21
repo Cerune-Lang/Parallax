@@ -10,6 +10,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.differential import check_case, check_history, compare_result, stop_span
 
 class TestOracle(unittest.TestCase):
+    def test_line_input_compares_consumption_prior_output_and_stop(self):
+        spec = {"kind": "read_failure", "stdout": "ready\n", "code": "limit-exceeded",
+                "limit": 6, "consumed": 7}
+        diagnostic = (b"cerune: io-v1 operation=read-line code=limit-exceeded limit=6 "
+                      b"consumed=7 consumption=known node=1 file=2 bytes=206..240\n")
+        result = subprocess.CompletedProcess([], 1, b"ready\n", diagnostic)
+        stop = dict(schema="trace-v1", seq=1, event="stop", operation="read-line",
+                    node=1, file=2, start=206, end=240, code="limit-exceeded")
+        end = dict(schema="trace-v1", event="end", status="complete")
+        self.assertTrue(compare_result(result, spec))
+        check_history(result, [stop, end], spec, (206, 240), file_id=2)
+        for change in (dict(consumed=6), dict(limit=7), dict(stdout=""), dict(code="invalid-utf8")):
+            self.assertFalse(compare_result(result, dict(spec, **change)))
+        for change in (dict(node=2), dict(file=1), dict(end=239), dict(operation="write")):
+            with self.assertRaises(ValueError):
+                check_history(result, [dict(stop, **change), end], spec, (206, 240), file_id=2)
+
     def test_success(self):
         result = subprocess.CompletedProcess([], 0, b"42\n", b"")
         self.assertTrue(compare_result(result, {"kind":"success", "stdout":"42\n"}))

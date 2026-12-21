@@ -17,10 +17,13 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
 python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa --verify-images
 python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
+python3 scripts/line_input.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
 ```
 
 [Replay generated cases with Paletta](docs/paletta.en.md) to compare six routes and reproduce the records for 12 arithmetic and 24 short-circuit cases.
+
+The [line input check](scripts/line_input.py) uses [Cerune #630](https://github.com/Cerune-Lang/Cerune/pull/630) or later and fixed test bytes. For example, `abcde` followed by CRLF consumes seven bytes and stops at a six-byte limit. Eight source runs and two saved programs must agree on prior output, stop reason, consumption, position in `std:io` and event history.
 
 The [UTF-8 comparison](scripts/utf8_slices.py) visits 223 ranges, including empty ones, in five inputs with Japanese text, emoji, embedded NUL and malformed sequences. It compares the decoded text or the first error offset with Python’s strict decoder. With `--verify-images`, the development compiler saves each case as IR and VM images. Replay checks output and event history after removing the temporary source.
 

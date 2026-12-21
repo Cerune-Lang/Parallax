@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare success and diagnosed runtime failure across Cerune execution routes."""
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 import re
@@ -16,11 +17,17 @@ DIAGNOSTIC = re.compile(rb"(?m)^cerune: runtime-v1 code=([a-z0-9-]+)(?=\s|$)")
 def compare_result(result, spec):
     if spec["kind"] == "success":
         return result.returncode == 0 and result.stdout == spec["stdout"].encode() and not result.stderr
-    return (
-        result.returncode == 1
-        and result.stdout == spec["stdout"].encode()
-        and DIAGNOSTIC.findall(result.stderr) == [spec["code"].encode("ascii")]
-    )
+    if result.returncode != 1 or result.stdout != spec["stdout"].encode():
+        return False
+    if spec["kind"] == "read_failure":
+        return re.fullmatch(re.escape(read_diagnostic(spec).encode())
+                            + rb" node=\d+ file=\d+ bytes=\d+\.\.\d+\n", result.stderr) is not None
+    return DIAGNOSTIC.findall(result.stderr) == [spec["code"].encode("ascii")]
+
+
+def read_diagnostic(spec):
+    return (f"cerune: io-v1 operation=read-line code={spec['code']} limit={spec['limit']} "
+            f"consumed={spec['consumed']} consumption=known")
 
 
 def stop_span(source, spec):
@@ -70,9 +77,15 @@ def check_history(result, records, spec, span, *, file_id=0):
             or stop.get("code") != spec["code"] or (stop.get("start"), stop.get("end")) != span):
         raise ValueError("stop differs from expected expression or reason")
     location = f" file={file_id}" if file_id else ""
-    diagnostic = f"cerune: runtime-v1 code={spec['code']} node={node}{location} bytes={start}..{end}\n"
+    if spec["kind"] == "read_failure":
+        if stop.get("operation") != "read-line":
+            raise ValueError("stop is not a line read")
+        prefix = read_diagnostic(spec)
+    else:
+        prefix = f"cerune: runtime-v1 code={spec['code']}"
+    diagnostic = f"{prefix} node={node}{location} bytes={start}..{end}\n"
     if result.stderr != diagnostic.encode():
-        raise ValueError("runtime-v1 and trace-v1 disagree")
+        raise ValueError("diagnostic and trace-v1 disagree")
 
 
 def execution_routes(verify_ssa, *, include_ssa=False):
@@ -84,16 +97,17 @@ def execution_routes(verify_ssa, *, include_ssa=False):
     return routes
 
 
-def checked_run(args, spec, timeout, span, *, trace, file_id=0):
+def checked_run(args, spec, timeout, span, *, trace, file_id=0, input_bytes=None):
     args = [*args, "--diagnostic-format", "runtime-v1"]
-    result = execute(args, timeout)
+    run = execute if input_bytes is None else partial(execute, input_bytes=input_bytes)
+    result = run(args, timeout)
     if not compare_result(result, spec):
         raise ValueError(f"unexpected exit, stdout or diagnostic (exit {result.returncode})")
     if not trace:
         return None
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "events.jsonl"
-        observed = execute([*args, "--trace", str(path)], timeout)
+        observed = run([*args, "--trace", str(path)], timeout)
         if (result.returncode, result.stdout, result.stderr) != (
                 observed.returncode, observed.stdout, observed.stderr):
             raise ValueError("tracing changed the result")
@@ -180,8 +194,9 @@ def check_generated(binary, cases, name, verify_ssa, *, include_ssa=False, verif
     return int(failures != 0)
 
 
-def execute(args, timeout):
-    return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
+def execute(args, timeout, *, input_bytes=None):
+    stdin = subprocess.DEVNULL if input_bytes is None else None
+    return subprocess.run(args, stdin=stdin, input=input_bytes, capture_output=True,
                           timeout=timeout, check=False)
 
 
