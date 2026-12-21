@@ -17,10 +17,13 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
 python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa --verify-images
 python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
+python3 scripts/line_input.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
 ```
 
 [Paletta で生成例を再現する](docs/paletta.md)手順では、四則演算12件と短絡評価24件を6経路で実行し、保存した記録と照合します。
+
+[行入力の照合](scripts/line_input.py)は [Cerune #630](https://github.com/Cerune-Lang/Cerune/pull/630) 以降で実行できます。入力は試験用のバイト列です。例えば上限6バイトで `abcde` に CRLF を足すと、7バイト消費して停止します。8通りのソース実行と保存した IR・VM で、直前までの出力、停止理由、消費量、`std:io` の停止位置と実行記録を比べます。
 
 [UTF-8 の照合](scripts/utf8_slices.py)は、日本語や絵文字、途中の NUL、不正な符号列を含む5つの入力から、空の範囲を含めて223通りを切り出します。Python の復号結果と照合し、不正なときは最初の誤りの位置を比べます。 `--verify-images` では開発版の Cerune で各入力を IR・VM に保存し、元のソースを取り除いてから出力と実行記録を照合します。
 
