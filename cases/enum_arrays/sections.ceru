@@ -1,0 +1,27 @@
+enum Section {
+    Data { bytes: [u8], offsets: [i64] },
+    Invalid { reason: string },
+}
+
+fn report(section: Section) -> void {
+    match section {
+        Section::Data { bytes: data, offsets: positions } => {
+            print(data[positions[0]]);
+            print("data");
+        },
+        Section::Invalid { reason: text } => { print(text); },
+    }
+}
+
+const OFFSET: i64 = 1 + 1;
+mut section: Section = Section::Data {
+    bytes: array_copy([3u8, 5u8, 7u8]),
+    offsets: array_copy([OFFSET]),
+};
+original: = section;
+section = Section::Invalid { reason: concat("no", " data") };
+failure: = section;
+section = original;
+report(original);
+report(failure);
+report(section);
