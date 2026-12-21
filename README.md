@@ -15,7 +15,7 @@ Cerune CLI と Python 3.10 以降を用意します。GitHub Actions は Cerune 
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
-python3 scripts/differential.py --binary /path/to/cerune --cases cases/enum_arrays --verify-ssa
+python3 scripts/differential.py --binary /path/to/cerune --cases cases/enum_arrays --verify-ssa --verify-images
 python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa --verify-images
 python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
 python3 scripts/line_input.py --binary /path/to/cerune
@@ -24,7 +24,11 @@ python3 scripts/project_images.py --binary /path/to/cerune
 python3 scripts/project_files.py --binary /path/to/cerune
 ```
 
-[配列を持つ列挙型](cases/enum_arrays)では、セクションが見つからない場合と、見つかっても長さが0の場合を試します。[コピーの例](cases/enum_arrays/copy.ceru)は `7, 6, 9, 6` を順に表示します。元の変数に再代入した後も、コピーから読める値は6です。[空配列の例](cases/enum_arrays/empty.ceru)では、`Missing` のときに7を表示し、次の `Bytes` で `bytes[0]` を読んだ位置で停止します。現在はソースから8通りで比較します。保存した IR・VM で試すために必要な検査は [Cerune #81](https://github.com/Cerune-Lang/Cerune/issues/81) で追えます。
+[配列を持つ列挙型](cases/enum_arrays)では、セクションが見つからない場合と、見つかっても長さが0の場合を試します。[コピーの例](cases/enum_arrays/copy.ceru)は `7, 6, 9, 6` を順に表示します。元の変数に再代入した後も、コピーから読める値は6です。[空配列の例](cases/enum_arrays/empty.ceru)では、`Missing` のときに7を表示し、次の `Bytes` で `bytes[0]` を読んだ位置で停止します。
+
+[複数の配列を持つ例](cases/enum_arrays/sections.ceru)では、位置の配列から添字 2 を読み、バイト列から 7 を取り出します。途中でエラーに差し替えた値のコピーには `no data` が残ります。
+
+[Cerune #640](https://github.com/Cerune-Lang/Cerune/pull/640) を含む版で、ソースから8通り、保存した IR と VM から2通りを実行します。保存後に一時コピーのソースを取り除き、出力、停止理由、位置、実行記録を照合します。
 
 [2件のコピー](cerune/copy_pair.ceru)は、先に `00 FF 0D 0A` を保存し、次に UTF-8 のメモをコピーします。[Cerune #636](https://github.com/Cerune-Lang/Cerune/pull/636) 以降で[5例](scripts/project_files.py)を試せます。2件目が既存ファイル、許可外の名前、容量超過、不正な UTF-8 で止まっても、1件目の4バイトと出力 `saved` が残ります。実行ごとに新しいディレクトリを使い、記録の有無とソース8通り、保存済み IR・VM で結果を照合します。
 
