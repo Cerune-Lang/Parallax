@@ -1,0 +1,6 @@
+{
+  "kind": "failure",
+  "code": "array-index-out-of-bounds",
+  "stdout": "7\n",
+  "expression": "bytes[0]"
+}

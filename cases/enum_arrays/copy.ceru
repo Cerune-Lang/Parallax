@@ -1,0 +1,20 @@
+enum Section {
+    Bytes { data: [u8] },
+    Missing,
+}
+
+fn first(section: Section) -> u8 {
+    return match section {
+        Section::Bytes { data: bytes } => bytes[0],
+        Section::Missing {} => 7u8,
+    };
+}
+
+mut current: Section = Section::Bytes { data: array_copy([6u8, 8u8]) };
+saved: = current;
+current = Section::Missing {};
+print(first(current));
+print(first(saved));
+current = Section::Bytes { data: array_copy([9u8]) };
+print(first(current));
+print(first(saved));
