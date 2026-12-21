@@ -20,7 +20,10 @@ python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
 python3 scripts/line_input.py --binary /path/to/cerune
 python3 scripts/arguments.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
+python3 scripts/project_files.py --binary /path/to/cerune
 ```
+
+[2件のコピー](cerune/copy_pair.ceru)は、先に `00 FF 0D 0A` を保存し、次に UTF-8 のメモをコピーします。[Cerune #636](https://github.com/Cerune-Lang/Cerune/pull/636) 以降で[5例](scripts/project_files.py)を試せます。2件目が既存ファイル、許可外の名前、容量超過、不正な UTF-8 で止まっても、1件目の4バイトと出力 `saved` が残ります。実行ごとに新しいディレクトリを使い、記録の有無とソース8通り、保存済み IR・VM で結果を照合します。
 
 [Paletta で生成例を再現する](docs/paletta.md)手順では、四則演算12件と短絡評価24件を6経路で実行し、保存した記録と照合します。
 

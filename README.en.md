@@ -20,7 +20,10 @@ python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
 python3 scripts/line_input.py --binary /path/to/cerune
 python3 scripts/arguments.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
+python3 scripts/project_files.py --binary /path/to/cerune
 ```
+
+[Copy two files](cerune/copy_pair.ceru) saves `00 FF 0D 0A` before copying a UTF-8 note. Try [five cases](scripts/project_files.py) with [Cerune #636](https://github.com/Cerune-Lang/Cerune/pull/636) or later. If the second copy stops due to an existing file, denied name, size limit or invalid UTF-8, the first four bytes and `saved` output must survive. Each run uses a fresh directory. Compare eight source routes and both images with tracing on and off.
 
 [Replay generated cases with Paletta](docs/paletta.en.md) to compare six routes and reproduce the records for 12 arithmetic and 24 short-circuit cases.
 

@@ -19,13 +19,17 @@ def compare_result(result, spec):
         return result.returncode == 0 and result.stdout == spec["stdout"].encode() and not result.stderr
     if result.returncode != 1 or result.stdout != spec["stdout"].encode():
         return False
-    if spec["kind"] in ("read_failure", "argument_failure"):
+    if spec["kind"] in ("read_failure", "argument_failure", "file_failure"):
         return re.fullmatch(re.escape(input_diagnostic(spec).encode())
                             + rb" node=\d+ file=\d+ bytes=\d+\.\.\d+\n", result.stderr) is not None
     return DIAGNOSTIC.findall(result.stderr) == [spec["code"].encode("ascii")]
 
 
 def input_diagnostic(spec):
+    if spec["kind"] == "file_failure":
+        return (f"cerune: file-v1 operation={spec['operation']} phase={spec['phase']} "
+                f"code={spec['code']} limit={spec['limit']} requested={spec['requested']} "
+                f"transferred={spec['transferred']} progress=known created=no cleanup={spec['cleanup']}")
     if spec["kind"] == "argument_failure":
         return (f"cerune: arguments-v1 phase=execute operation=get code={spec['code']} "
                 f"index={spec['index']}")
@@ -80,8 +84,11 @@ def check_history(result, records, spec, span, *, file_id=0):
             or stop.get("code") != spec["code"] or (stop.get("start"), stop.get("end")) != span):
         raise ValueError("stop differs from expected expression or reason")
     location = f" file={file_id}" if file_id else ""
-    if spec["kind"] in ("read_failure", "argument_failure"):
-        operation = "get" if spec["kind"] == "argument_failure" else "read-line"
+    if spec["kind"] in ("read_failure", "argument_failure", "file_failure"):
+        if spec["kind"] == "file_failure":
+            operation = spec["operation"]
+        else:
+            operation = "get" if spec["kind"] == "argument_failure" else "read-line"
         if stop.get("operation") != operation:
             raise ValueError(f"expected a {operation} stop")
         prefix = input_diagnostic(spec)
