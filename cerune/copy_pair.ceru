@@ -1,0 +1,11 @@
+import "std:fs::bytes" as raw;
+import "std:fs" as text;
+
+fn main() -> void {
+    data: = raw::read_bytes("input.bin", 4);
+    raw::write_bytes_new("saved.bin", data, 4);
+    print("saved");
+    note: = text::read_text("note.txt", 6);
+    text::write_new("saved.txt", note, 6);
+    print("done");
+}
