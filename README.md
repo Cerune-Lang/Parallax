@@ -18,10 +18,13 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa --verify-images
 python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
 python3 scripts/line_input.py --binary /path/to/cerune
+python3 scripts/arguments.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
 ```
 
 [Paletta で生成例を再現する](docs/paletta.md)手順では、四則演算12件と短絡評価24件を6経路で実行し、保存した記録と照合します。
+
+[引数の照合](scripts/arguments.py)は [Cerune #634](https://github.com/Cerune-Lang/Cerune/pull/634) 以降を使い、7通りの入力で先頭と末尾の値を読みます。引数が0個のときは `Missing{}` を表示した後、末尾の添字が `-1` になって停止します。文字列の確保に使える容量を6バイトに設定し、6バイトの成功と7バイトでの停止を試します。ソースからの実行8通りと保存済みの IR・VM で、終了状態、直前までの出力、引数の番号、`std:env` の停止位置と実行記録を照合します。
 
 [行入力の照合](scripts/line_input.py)は [Cerune #630](https://github.com/Cerune-Lang/Cerune/pull/630) 以降で実行できます。入力は試験用のバイト列です。例えば上限6バイトで `abcde` に CRLF を足すと、7バイト消費して停止します。8通りのソース実行と保存した IR・VM で、直前までの出力、停止理由、消費量、`std:io` の停止位置と実行記録を比べます。
 

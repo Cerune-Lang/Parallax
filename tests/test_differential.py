@@ -27,6 +27,22 @@ class TestOracle(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_history(result, [dict(stop, **change), end], spec, (206, 240), file_id=2)
 
+    def test_argument_stop_requires_index_origin_operation_and_prior_output(self):
+        spec = dict(kind="argument_failure", code="invalid-index", index=-1, stdout="0\nMissing{}\n")
+        diagnostic = (b"cerune: arguments-v1 phase=execute operation=get code=invalid-index "
+                      b"index=-1 node=13 file=2 bytes=350..373\n")
+        result = subprocess.CompletedProcess([], 1, spec["stdout"].encode(), diagnostic)
+        stop = dict(schema="trace-v1", seq=1, event="stop", operation="get",
+                    node=13, file=2, start=350, end=373, code="invalid-index")
+        end = dict(schema="trace-v1", event="end", status="complete")
+        self.assertTrue(compare_result(result, spec))
+        check_history(result, [stop, end], spec, (350, 373), file_id=2)
+        for change in (dict(index=0), dict(code="budget-exceeded"), dict(stdout="")):
+            self.assertFalse(compare_result(result, dict(spec, **change)))
+        for change in (dict(node=9), dict(file=1), dict(start=351), dict(operation="count")):
+            with self.assertRaises(ValueError):
+                check_history(result, [dict(stop, **change), end], spec, (350, 373), file_id=2)
+
     def test_success(self):
         result = subprocess.CompletedProcess([], 0, b"42\n", b"")
         self.assertTrue(compare_result(result, {"kind":"success", "stdout":"42\n"}))
