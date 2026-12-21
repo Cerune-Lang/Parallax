@@ -15,6 +15,7 @@ Use the Cerune CLI and Python 3.10 or newer. GitHub Actions builds Cerune from `
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
+python3 scripts/differential.py --binary /path/to/cerune --cases cases/enum_arrays --verify-ssa
 python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa --verify-images
 python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
 python3 scripts/line_input.py --binary /path/to/cerune
@@ -22,6 +23,8 @@ python3 scripts/arguments.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
 python3 scripts/project_files.py --binary /path/to/cerune
 ```
+
+The [enum cases](cases/enum_arrays) distinguish a missing section from a section with zero bytes. The [copy example](cases/enum_arrays/copy.ceru) prints `7, 6, 9, 6` in order. The copy still yields 6 after each reassignment of the original variable. The [empty section](cases/enum_arrays/empty.ceru) prints 7 for `Missing`, then stops at `bytes[0]` for `Bytes`. These cases run from source in eight configurations. [Cerune #81](https://github.com/Cerune-Lang/Cerune/issues/81) tracks the checks needed for saved IR and VM images.
 
 [Copy two files](cerune/copy_pair.ceru) saves `00 FF 0D 0A` before copying a UTF-8 note. Try [five cases](scripts/project_files.py) with [Cerune #636](https://github.com/Cerune-Lang/Cerune/pull/636) or later. If the second copy stops due to an existing file, denied name, size limit or invalid UTF-8, the first four bytes and `saved` output must survive. Each run uses a fresh directory. Compare eight source routes and both images with tracing on and off.
 

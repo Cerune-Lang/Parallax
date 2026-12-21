@@ -1,0 +1,16 @@
+enum Section {
+    Bytes { data: [u8] },
+    Missing,
+}
+
+fn first(section: Section) -> u8 {
+    return match section {
+        Section::Bytes { data: bytes } => bytes[0],
+        Section::Missing {} => 7u8,
+    };
+}
+
+print(first(Section::Missing {}));
+empty: = array_copy_range([6u8], 0, 0);
+print(first(Section::Bytes { data: empty }));
+print("after");
