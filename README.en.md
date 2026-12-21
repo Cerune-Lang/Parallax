@@ -18,10 +18,13 @@ python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-
 python3 scripts/differential.py --binary /path/to/cerune --cases modules --verify-ssa --verify-images
 python3 scripts/utf8_slices.py --binary /path/to/cerune --verify-images
 python3 scripts/line_input.py --binary /path/to/cerune
+python3 scripts/arguments.py --binary /path/to/cerune
 python3 scripts/project_images.py --binary /path/to/cerune
 ```
 
 [Replay generated cases with Paletta](docs/paletta.en.md) to compare six routes and reproduce the records for 12 arithmetic and 24 short-circuit cases.
+
+The [argument check](scripts/arguments.py) uses [Cerune #634](https://github.com/Cerune-Lang/Cerune/pull/634) or later. It reads the first and last arguments in seven cases. With no arguments it prints `Missing{}` before looking up index `-1`. A six-byte string fits the configured heap limit. Seven bytes stop at the lookup. Compare the exit status, prior output, argument index, location in `std:env` and trace across eight source runs and both saved programs.
 
 The [line input check](scripts/line_input.py) uses [Cerune #630](https://github.com/Cerune-Lang/Cerune/pull/630) or later and fixed test bytes. For example, `abcde` followed by CRLF consumes seven bytes and stops at a six-byte limit. Eight source runs and two saved programs must agree on prior output, stop reason, consumption, position in `std:io` and event history.
 

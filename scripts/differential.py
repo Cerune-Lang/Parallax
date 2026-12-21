@@ -19,13 +19,16 @@ def compare_result(result, spec):
         return result.returncode == 0 and result.stdout == spec["stdout"].encode() and not result.stderr
     if result.returncode != 1 or result.stdout != spec["stdout"].encode():
         return False
-    if spec["kind"] == "read_failure":
-        return re.fullmatch(re.escape(read_diagnostic(spec).encode())
+    if spec["kind"] in ("read_failure", "argument_failure"):
+        return re.fullmatch(re.escape(input_diagnostic(spec).encode())
                             + rb" node=\d+ file=\d+ bytes=\d+\.\.\d+\n", result.stderr) is not None
     return DIAGNOSTIC.findall(result.stderr) == [spec["code"].encode("ascii")]
 
 
-def read_diagnostic(spec):
+def input_diagnostic(spec):
+    if spec["kind"] == "argument_failure":
+        return (f"cerune: arguments-v1 phase=execute operation=get code={spec['code']} "
+                f"index={spec['index']}")
     return (f"cerune: io-v1 operation=read-line code={spec['code']} limit={spec['limit']} "
             f"consumed={spec['consumed']} consumption=known")
 
@@ -77,10 +80,11 @@ def check_history(result, records, spec, span, *, file_id=0):
             or stop.get("code") != spec["code"] or (stop.get("start"), stop.get("end")) != span):
         raise ValueError("stop differs from expected expression or reason")
     location = f" file={file_id}" if file_id else ""
-    if spec["kind"] == "read_failure":
-        if stop.get("operation") != "read-line":
-            raise ValueError("stop is not a line read")
-        prefix = read_diagnostic(spec)
+    if spec["kind"] in ("read_failure", "argument_failure"):
+        operation = "get" if spec["kind"] == "argument_failure" else "read-line"
+        if stop.get("operation") != operation:
+            raise ValueError(f"expected a {operation} stop")
+        prefix = input_diagnostic(spec)
     else:
         prefix = f"cerune: runtime-v1 code={spec['code']}"
     diagnostic = f"{prefix} node={node}{location} bytes={start}..{end}\n"
@@ -97,23 +101,70 @@ def execution_routes(verify_ssa, *, include_ssa=False):
     return routes
 
 
-def checked_run(args, spec, timeout, span, *, trace, file_id=0, input_bytes=None):
+def checked_run(args, spec, timeout, span, *, trace, file_id=0, input_bytes=None, program_args=None):
     args = [*args, "--diagnostic-format", "runtime-v1"]
+    tail = [] if program_args is None else ["--", *program_args]
     run = execute if input_bytes is None else partial(execute, input_bytes=input_bytes)
-    result = run(args, timeout)
+    result = run([*args, *tail], timeout)
     if not compare_result(result, spec):
         raise ValueError(f"unexpected exit, stdout or diagnostic (exit {result.returncode})")
     if not trace:
         return None
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "events.jsonl"
-        observed = run([*args, "--trace", str(path)], timeout)
+        observed = run([*args, "--trace", str(path), *tail], timeout)
         if (result.returncode, result.stdout, result.stderr) != (
                 observed.returncode, observed.stdout, observed.stderr):
             raise ValueError("tracing changed the result")
         records = [json.loads(line) for line in path.read_bytes().splitlines()]
     check_history(result, records, spec, span, file_id=file_id)
     return records
+
+
+def build_standard_image(binary, source, route, module_name, limits):
+    path = source.with_suffix("." + route)
+    result = execute([binary, "build", route, source, *limits, "--include-sources", "-o", path], 10)
+    if result.returncode or result.stderr or result.stdout:
+        raise ValueError(f"cannot save {route}, use a compiler with {module_name} images")
+    image = json.loads(path.read_bytes())
+    modules = image["imports"]
+    if (len(modules) != 1 or modules[0]["name"] != module_name
+            or modules[0]["id"] != 2 or modules[0]["standard_version"] != 1):
+        raise ValueError(f"unexpected standard source in {route}")
+    return path, modules[0]["text"].encode()
+
+
+def check_standard_inputs(binary, source_bytes, module_name, expression, cases, *, limits=(), saved_flags=()):
+    """Compare input and trace for one bundled module, then replay without the source."""
+    routes = execution_routes(True)
+    expected = {}
+
+    def compare(label, args):
+        for name, inputs, spec in cases:
+            span = None if spec["kind"] == "success" else location
+            try:
+                records = checked_run(args, spec, 10, span, trace=True, file_id=2, **inputs)
+                if label == "run":
+                    expected[name] = records
+                elif records != expected[name]:
+                    raise ValueError("history differs from run")
+            except ValueError as exc:
+                raise ValueError(f"{name} [{label}]: {exc}") from exc
+
+    with tempfile.TemporaryDirectory(prefix="parallax-input-") as folder:
+        source = Path(folder) / "input.ceru"
+        source.write_bytes(source_bytes)
+        ir, module = build_standard_image(binary, source, "ir", module_name, limits)
+        vm, other = build_standard_image(binary, source, "vm", module_name, limits)
+        if module != other:
+            raise ValueError(f"saved programs have different {module_name} sources")
+        location = stop_span(module, {"kind": "failure", "expression": expression})
+        for command, flags in routes:
+            compare(" ".join([command, *flags]), [binary, command, source, *flags, *limits])
+        source.unlink()
+        for route, path in (("ir", ir), ("vm", vm)):
+            compare("saved " + route, [binary, "run-image", route, path, *saved_flags])
+    print(f"Checked {len(cases)} {module_name} inputs across {len(routes)} source routes and both images")
 
 
 def check_image(binary, route, case, spec, timeout, span, reference):
