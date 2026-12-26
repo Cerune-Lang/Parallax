@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from differential import check_generated
+from differential import check_generated, execute
 
 
 def decode(text):
@@ -74,8 +74,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve()
     try:
-        result = subprocess.run([str(binary), "run", str(args.generator.resolve())],
-                                stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+        result = execute([str(binary), "run", str(args.generator.resolve())], 15)
         if result.returncode or result.stderr:
             raise ValueError(f"limit generator failed (exit {result.returncode})")
         cases = list(conversions(decode(result.stdout.decode("ascii"))))

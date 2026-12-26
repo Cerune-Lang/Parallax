@@ -8,7 +8,7 @@ import tempfile
 
 from control_flow import BoolLiteral, Comparison, FlowCase, Logical
 from expressions import Binary, Leaf
-from differential import check_generated
+from differential import check_generated, execute
 from seeded import OPS, assess
 
 COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
@@ -55,10 +55,7 @@ def main():
     if not binary.is_file():
         parser.error("Cerune executable not found")
     try:
-        output = subprocess.run(
-            [str(binary), "run", str(args.generator.resolve())],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False,
-        )
+        output = execute([str(binary), "run", str(args.generator.resolve())], 15)
         if output.returncode != 0 or output.stderr:
             raise ValueError("Cerune generator failed")
         cases = decode(output.stdout.decode("utf-8"))

@@ -44,3 +44,22 @@ The script generates one i32 operation per program. Python computes the expected
 For a failing arithmetic expression, check the exit code, prior output, one complete diagnostic, its reason and byte range, and agreement on the node ID. Compute the expected span from the actual source bytes, counting both bytes of CRLF. Shortening `12345` to `1` above moves the expression four bytes earlier. If a route marks one extra byte at the end, keep that relative error and the expected failure reason while reducing the operands. Review both programs to confirm the cause.
 
 For `(false && ((v0 / v1) == v2)) || ((v3 / v4) == v5)`, let both divisors be zero. Short-circuit evaluation skips the first division, so the expected span is `(v3 / v4)`, including parentheses. Variables in skipped operands still count when numbering the source. Each reduction recomputes names and spans. The commands above and the Cerune generators for [nested expressions](cerune-nested-generation.md) and [conditions](cerune-control-flow.md) support the same eight routes with `--with-ssa`. Keep findings in the ignored `.parallax-findings/` directory and follow [SECURITY.md](../SECURITY.md) before sharing.
+
+## Execution limits
+
+[差分試験を起動する処理](../scripts/limited_run.py)は、コンパイラを起動するたびに次の上限を設定します。例えば `differential.py --timeout 10` で記録の有無を比べるとき、それぞれの実行を最大10秒待ちます。上限を設定できない場合や時間切れの場合は、検証に失敗したと報告します。
+
+The [runner](../scripts/limited_run.py) applies the limits below to each compiler invocation. For instance, `differential.py --timeout 10` allows ten seconds each for a run with tracing and a run without it. A failed setup or timeout fails the check, even for programs expected to stop.
+
+| OS | 512 MiB が対象とする量 | What the 512 MiB cap measures |
+| --- | --- | --- |
+| Windows 10+ | [Job](../scripts/windows_job.py) 内の全プロセスがコミットしたメモリの合計 | [Total committed memory](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_extended_limit_information) across the job. Windows assigns the job [at startup](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute). |
+| Linux | 各プロセスの仮想アドレス空間。親から引き継ぐ上限が小さければそちらを適用 | [Virtual address space](https://man7.org/linux/man-pages/man2/getrlimit.2.html) per process. [prlimit](https://man7.org/linux/man-pages/man1/prlimit.1.html) keeps the stricter inherited limit. |
+
+Linux では最初に試験用の子プロセスで上限と同じ大きさの領域を追加で確保しようとして、OS が拒否することを確認します。WSL ではバージョン 2 を使います。
+
+標準出力と標準エラーは一時ファイルに書き出し、各4 MiBを超えると比較を打ち切って失敗を報告します。ディスク使用量やアクセス権は実行環境に従います。未確認の入力には隔離した環境を用意してください。[上限の試験](../tests/test_limited_run.py)は `python -m unittest discover -s tests -p test_limited_run.py` で実行できます。
+
+On Linux a probe first checks that the OS refuses an additional mapping as large as the cap. Use WSL 2 for Linux on Windows.
+
+The driver reads stdout and stderr from temporary files after exit and rejects either stream above 4 MiB. Disk use and permissions depend on the host. Use an isolated environment for unreviewed inputs. Run the [limit tests](../tests/test_limited_run.py) with `python -m unittest discover -s tests -p test_limited_run.py`.

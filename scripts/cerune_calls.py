@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from differential import check_generated
+from differential import check_generated, execute
 
 COUNT = 16
 DECIMAL = re.compile(r"-?(?:0|[1-9][0-9]*)\Z")
@@ -128,8 +128,7 @@ def main(argv=None):
     if not binary.is_file():
         parser.error("Cerune executable not found")
     try:
-        result = subprocess.run([str(binary),"run",str(args.generator.resolve())],
-                                stdin=subprocess.DEVNULL,capture_output=True,timeout=15,check=False)
+        result = execute([str(binary), "run", str(args.generator.resolve())], 15)
         if result.returncode or result.stderr:
             raise ValueError(f"generator failed: {result.stderr[:400]!r}")
         cases = decode(result.stdout.decode("utf-8"))

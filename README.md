@@ -12,6 +12,8 @@ Parallax は [Cerune](https://github.com/Cerune-Lang/Cerune) の実行結果を�
 
 Cerune CLI と Python 3.10 以降を用意します。GitHub Actions は Cerune の `master` をビルドします。
 
+下のコマンドは Windows 10 以降、または `/usr/bin/prlimit` がある Linux（WSL 2 を含む）で実行できます。生成器・ソース実行・保存・再生の各回に、[時間とメモリの上限](docs/seeded-testing.md#execution-limits)を適用します。
+
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images

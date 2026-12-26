@@ -9,6 +9,11 @@ import subprocess
 import sys
 import tempfile
 
+if __package__:
+    from .limited_run import execute
+else:
+    from limited_run import execute
+
 ROUTES = ("run", "run-mir", "run-vm")
 PASSES = ("ssa-const-fold-v1", "ssa-copy-elim-v1", "ssa-sccp-v1", "ssa-licm-v1")
 DIAGNOSTIC = re.compile(rb"(?m)^cerune: runtime-v1 code=([a-z0-9-]+)(?=\s|$)")
@@ -250,12 +255,6 @@ def check_generated(binary, cases, name, verify_ssa, *, include_ssa=False, verif
     if verify_images:
         print(f"Expected per image format: {len(cases) - refusals} replays, {refusals} build refusals")
     return int(failures != 0)
-
-
-def execute(args, timeout, *, input_bytes=None):
-    stdin = subprocess.DEVNULL if input_bytes is None else None
-    return subprocess.run(args, stdin=stdin, input=input_bytes, capture_output=True,
-                          timeout=timeout, check=False)
 
 
 def main():

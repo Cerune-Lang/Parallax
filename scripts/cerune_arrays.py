@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from differential import check_generated
+from differential import check_generated, execute
 
 COUNT = 32
 
@@ -184,8 +184,7 @@ def main():
     if not binary.is_file():
         parser.error("Cerune binary not found")
     try:
-        output = subprocess.run([str(binary), "run", str(args.generator.resolve())],
-                                stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False)
+        output = execute([str(binary), "run", str(args.generator.resolve())], 15)
         if output.returncode or output.stderr:
             raise ValueError(f"generator failure: {output.stderr[:300]!r}")
         cases = list(expand(decode(output.stdout.decode("utf-8"))))
