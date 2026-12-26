@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 from expressions import Binary, ExpressionCase, Leaf
-from differential import check_generated
+from differential import check_generated, execute
 from seeded import OPS, assess
 
 VERSION = 1
@@ -39,11 +39,7 @@ def decode(text):
 
 
 def run(binary, generator, timeout=15):
-    result = subprocess.run(
-        [str(binary), "run", str(generator)],
-        stdin=subprocess.DEVNULL,
-        capture_output=True, timeout=timeout, check=False,
-    )
+    result = execute([str(binary), "run", str(generator)], timeout)
     if result.returncode != 0 or result.stderr:
         raise ValueError(f"generator failed: status={result.returncode}, stderr={result.stderr[:400]!r}")
     return decode(result.stdout.decode("utf-8"))

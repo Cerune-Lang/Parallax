@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from differential import check_generated
+from differential import check_generated, execute
 from seeded import Case, OPS, assess
 
 def decode(text):
@@ -30,8 +30,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve()
     try:
-        result = subprocess.run([str(binary), "run", str(args.generator.resolve())],
-                                input=b"", capture_output=True, timeout=15, check=False)
+        result = execute([str(binary), "run", str(args.generator.resolve())], 15, input_bytes=b"")
         if result.returncode != 0 or result.stderr:
             raise RuntimeError(f"generator failed: {result.stderr[:500]!r}")
         cases = decode(result.stdout.decode("utf-8"))

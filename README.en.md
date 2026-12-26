@@ -12,6 +12,8 @@ In [choose](cases/choose.ceru), inputs 128 and 254 both skip `value + 128`. Inpu
 
 Use the Cerune CLI and Python 3.10 or newer. GitHub Actions builds Cerune from `master`.
 
+Run the commands below on Windows 10 or later or on Linux with `/usr/bin/prlimit` (including WSL 2). [Time and memory limits](docs/seeded-testing.md#execution-limits) apply each time Parallax runs a generator, executes source, saves a program or replays it.
+
 ```sh
 python3 scripts/differential.py --binary /path/to/cerune --cases cases
 python3 scripts/differential.py --binary /path/to/cerune --cases cases --verify-ssa --verify-images
