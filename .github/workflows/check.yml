@@ -58,6 +58,8 @@ jobs:
         run: python3 parallax/scripts/line_input.py --binary cerune/target/debug/cerune
       - name: Check argument order, string limits and stop locations after loading
         run: python3 parallax/scripts/arguments.py --binary cerune/target/debug/cerune
+      - name: Compare 25 argument lists on HIR, saved IR and VM, C, LLVM, assembly and object
+        run: python3 parallax/scripts/compiled_arguments.py --binary cerune/target/debug/cerune --cerune-root cerune --clang "$(command -v clang)"
       - name: Check file effects before and after a stop with isolated data per run
         run: python3 parallax/scripts/project_files.py --binary cerune/target/debug/cerune
       - name: Check stop locations across project files and saved programs

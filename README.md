@@ -38,6 +38,14 @@ python3 scripts/project_files.py --binary /path/to/cerune
 
 [引数の照合](scripts/arguments.py)は [Cerune #634](https://github.com/Cerune-Lang/Cerune/pull/634) 以降を使い、7通りの入力で先頭と末尾の値を読みます。引数が0個のときは `Missing{}` を表示した後、末尾の添字が `-1` になって停止します。文字列の確保に使える容量を6バイトに設定し、6バイトの成功と7バイトでの停止を試します。ソースからの実行8通りと保存済みの IR・VM で、終了状態、直前までの出力、引数の番号、`std:env` の停止位置と実行記録を照合します。
 
+[引数25例の比較](scripts/compiled_arguments.py)では、左端と右端の値を読む7例に、Cerune の `examples/arguments` の一覧表示6例と数列12例を加えます。[一覧](https://github.com/Cerune-Lang/Cerune/blob/master/examples/arguments/list.ceru)に「海海」を渡すと6バイトで成功し、「海海!」では実行前に停止します。ソースと保存 IR・VM では記録の有無を比べ、記録を末尾まで照合します。C・LLVM・ASM・Object では終了コード、出力の全バイト、診断の内容を比べます。
+
+```sh
+python3 scripts/compiled_arguments.py --binary /path/to/cerune --cerune-root /path/to/Cerune --clang /path/to/clang
+```
+
+コンパイラと同じ版の Cerune のソースを用意します。Linux x86-64 で QBE 1.3 を加える場合は `--qbe /path/to/qbe`、Windows x64 で WAT を加える場合は `--node C:/path/node.exe --wat2wasm-js C:/path/wabt/bin/wat2wasm` を付けます。出力の各行に実際に照合した経路が並びます。Windows では生成した実行ファイルの診断末尾の CRLF と LF を同じ改行として扱います。各コマンドの上限は25秒です。
+
 [行入力の照合](scripts/line_input.py)は [Cerune #630](https://github.com/Cerune-Lang/Cerune/pull/630) 以降で実行できます。入力は試験用のバイト列です。例えば上限6バイトで `abcde` に CRLF を足すと、7バイト消費して停止します。8通りのソース実行と保存した IR・VM で、直前までの出力、停止理由、消費量、`std:io` の停止位置と実行記録を比べます。
 
 [UTF-8 の照合](scripts/utf8_slices.py)は、日本語や絵文字、途中の NUL、不正な符号列を含む5つの入力から、空の範囲を含めて223通りを切り出します。Python の復号結果と照合し、不正なときは最初の誤りの位置を比べます。 `--verify-images` では開発版の Cerune で各入力を IR・VM に保存し、元のソースを取り除いてから出力と実行記録を照合します。

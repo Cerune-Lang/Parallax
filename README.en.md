@@ -38,6 +38,14 @@ With a compiler that includes [Cerune #640](https://github.com/Cerune-Lang/Cerun
 
 The [argument check](scripts/arguments.py) uses [Cerune #634](https://github.com/Cerune-Lang/Cerune/pull/634) or later. It reads the first and last arguments in seven cases. With no arguments it prints `Missing{}` before looking up index `-1`. A six-byte string fits the configured heap limit. Seven bytes stop at the lookup. Compare the exit status, prior output, argument index, location in `std:env` and trace across eight source runs and both saved programs.
 
+[Compare 25 argument lists](scripts/compiled_arguments.py) by adding six list inputs and twelve seed inputs from Cerune’s `examples/arguments` to the seven first/last checks. The [list example](https://github.com/Cerune-Lang/Cerune/blob/master/examples/arguments/list.ceru) accepts the six bytes in `海海` and refuses `海海!` before execution. HIR and saved IR/VM must agree with and without tracing, including the complete event sequence. C, LLVM, ASM and Object executables must match the exit code, every stdout byte and the diagnostic.
+
+```sh
+python3 scripts/compiled_arguments.py --binary /path/to/cerune --cerune-root /path/to/Cerune --clang /path/to/clang
+```
+
+Use a Cerune checkout matching the compiler. Add `--qbe /path/to/qbe` for QBE 1.3 on Linux x86-64 or `--node C:/path/node.exe --wat2wasm-js C:/path/wabt/bin/wat2wasm` for WAT on Windows x64. Each result line lists the routes checked. The comparison accepts a final CRLF in place of LF on Windows native diagnostics. Each command has a 25-second timeout.
+
 The [line input check](scripts/line_input.py) uses [Cerune #630](https://github.com/Cerune-Lang/Cerune/pull/630) or later and fixed test bytes. For example, `abcde` followed by CRLF consumes seven bytes and stops at a six-byte limit. Eight source runs and two saved programs must agree on prior output, stop reason, consumption, position in `std:io` and event history.
 
 The [UTF-8 comparison](scripts/utf8_slices.py) visits 223 ranges, including empty ones, in five inputs with Japanese text, emoji, embedded NUL and malformed sequences. It compares the decoded text or the first error offset with Python’s strict decoder. With `--verify-images`, the development compiler saves each case as IR and VM images. Replay checks output and event history after removing the temporary source.
