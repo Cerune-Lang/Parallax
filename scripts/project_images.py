@@ -54,7 +54,11 @@ def write_sources(root, east, west, mode):
     (root / "Cerune.toml").write_bytes(MANIFEST.encode())
     rate = "pub fn rate(n: i64) -> i64 { return 12 / n; }\n"
     extra = setup = ""
-    if mode == "option":
+    if mode == "large":
+        # main + two stations with 2,047 local functions and one rate each.
+        # Keep both source spans identical and call the last function (ID 4096).
+        rate = "".join(f"fn sample{i}() -> void {{}}\n" for i in range(2047)) + rate
+    elif mode == "option":
         rate = OPTION_RATE
         east, west = option(east), option(west)
         extra = 'import "std:option" as opt;\n'
@@ -84,6 +88,19 @@ fn main() -> void {{
 }}
 """
     (root / "src/main.ceru").write_bytes(main.encode())
+
+
+def check_last_station(path, route):
+    functions = json.loads(path.read_bytes())["functions"]
+    if len(functions) != 4097:
+        raise ValueError("expected 4,097 functions including main")
+    west = functions[-1]
+    if route == "ir":
+        if west["signature"]["id"] != 4096:
+            raise ValueError("unexpected function ID for the west station")
+        west = west["signature"]
+    if west["name"] != "module_3_rate":
+        raise ValueError("function 4096 must be the west station's rate")
 
 
 def check_bundled_image(path, root):
@@ -138,6 +155,8 @@ def check_project(binary, east, west, expected_file, *, mode="scalar"):
             write_sources(root, east, west, mode)
             args = ["read", "--manifest", root / "Cerune.toml", "--allow-read", root]
             spec, span = expected_result(root, mode, expected_file, west)
+            if mode == "large":
+                spec["calls"] = ["main", "module_2_rate", "module_3_rate"]
             reference = None
             for route in ROUTES:
                 events = checked_run([binary, "project", "run", *args, "--route", route],
@@ -153,6 +172,8 @@ def check_project(binary, east, west, expected_file, *, mode="scalar"):
                     raise ValueError(f"project build {route} failed (exit {result.returncode})")
                 if mode == "option":
                     check_bundled_image(path, root)
+                elif mode == "large":
+                    check_last_station(path, route)
         # Only the saved programs remain. The two source directories are gone.
         for route, path in images.items():
             events = checked_run([binary, "run-image", route, path], spec, 10, span,
@@ -169,6 +190,9 @@ def main():
     for east, west, expected_file in [(0, 0, 2), (3, 0, 3), (3, 2, 0)]:
         check_project(binary, east, west, expected_file)
         print(f"PASS east={east} west={west} across {len(ROUTES)} routes and two saved programs")
+    for west, expected_file in [(0, 3), (2, 0)]:
+        check_project(binary, 3, west, expected_file, mode="large")
+        print(f"PASS west function 4096, n={west} across {len(ROUTES)} routes and two saved programs")
     # The first station now loads std:option (file 3). The west file moves to 4.
     for east, west, expected_file in [(0, 0, 2), (3, 0, 4), (3, None, 0)]:
         check_project(binary, east, west, expected_file, mode="option")
