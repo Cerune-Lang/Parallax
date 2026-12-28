@@ -58,6 +58,13 @@ def write_sources(root, east, west, mode):
         # main + two stations with 2,047 local functions and one rate each.
         # Keep both source spans identical and call the last function (ID 4096).
         rate = "".join(f"fn sample{i}() -> void {{}}\n" for i in range(2047)) + rate
+    elif mode in ("packed-vm", "packed-both"):
+        # The string stays live across each assignment, so the compiler
+        # emits cleanup helpers. All 34 functions fit in a 32 KiB module.
+        repeats = 100 if mode == "packed-vm" else 102
+        updates = "x=x+0+0;" * repeats
+        rate = "".join(f'fn sub{i}()->void{{t:=concat("p","q");mut x:=1;{updates}}}'
+                       for i in range(34)) + rate
     elif mode == "option":
         rate = OPTION_RATE
         east, west = option(east), option(west)
@@ -101,6 +108,39 @@ def check_last_station(path, route):
         west = west["signature"]
     if west["name"] != "module_3_rate":
         raise ValueError("function 4096 must be the west station's rate")
+
+
+def check_station_rows(path, route, mode):
+    image = json.loads(path.read_bytes())
+    packed = route == "vm" or mode == "packed-both"
+    if path.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError(f"{mode}: saved {route} exceeds 8 MiB")
+    if route == "ir":
+        expected = "borrow,id,name,ty,span" if packed else None
+        if image.get("parameter_fields") != expected:
+            raise ValueError(f"{mode}: unexpected IR parameter fields")
+    elif image.get("slot_fields") != "name,ty,borrowed,mutable":
+        raise ValueError(f"{mode}: unexpected VM slot fields")
+    # Check the actual parameters used by the two divisions, including
+    # the west operand that makes one run stop.
+    stations = {"module_2_rate", "module_3_rate"}
+    for function in image["functions"]:
+        signature = function["signature"] if route == "ir" else function
+        if signature["name"] not in stations:
+            continue
+        stations.remove(signature["name"])
+        if route == "vm":
+            good = function["body"]["slots"][0] == ["n", "i64", False, False]
+        elif packed:
+            param = signature["parameters"][0]
+            good = param[0] is None and param[2:4] == ["n", "i64"]
+        else:
+            binding = signature["parameters"][0]["binding"]
+            good = binding["name"] == "n" and binding["ty"] == "i64"
+        if not good:
+            raise ValueError(f"{mode}: unexpected {route} operand in {signature['name']}")
+    if stations:
+        raise ValueError(f"{mode}: missing station in {route}")
 
 
 def check_bundled_image(path, root):
@@ -155,7 +195,7 @@ def check_project(binary, east, west, expected_file, *, mode="scalar"):
             write_sources(root, east, west, mode)
             args = ["read", "--manifest", root / "Cerune.toml", "--allow-read", root]
             spec, span = expected_result(root, mode, expected_file, west)
-            if mode == "large":
+            if mode in ("large", "packed-vm", "packed-both"):
                 spec["calls"] = ["main", "module_2_rate", "module_3_rate"]
             reference = None
             for route in ROUTES:
@@ -174,6 +214,8 @@ def check_project(binary, east, west, expected_file, *, mode="scalar"):
                     check_bundled_image(path, root)
                 elif mode == "large":
                     check_last_station(path, route)
+                elif mode in ("packed-vm", "packed-both"):
+                    check_station_rows(path, route, mode)
         # Only the saved programs remain. The two source directories are gone.
         for route, path in images.items():
             events = checked_run([binary, "run-image", route, path], spec, 10, span,
@@ -185,7 +227,15 @@ def check_project(binary, east, west, expected_file, *, mode="scalar"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True, type=Path)
-    binary = parser.parse_args().binary.resolve(strict=True)
+    parser.add_argument("--near-limit", action="store_true",
+                        help="run only the two 8 MiB image comparisons")
+    args = parser.parse_args()
+    binary = args.binary.resolve(strict=True)
+    if args.near_limit:
+        for mode, west, file_id in [("packed-vm", 2, 0), ("packed-both", 0, 3)]:
+            check_project(binary, 3, west, file_id, mode=mode)
+            print(f"PASS {mode} across {len(ROUTES)} routes and two saved programs")
+        return
     # Both divisors are zero in the first case. Left-to-right evaluation stops in east.
     for east, west, expected_file in [(0, 0, 2), (3, 0, 3), (3, 2, 0)]:
         check_project(binary, east, west, expected_file)
