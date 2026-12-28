@@ -87,6 +87,8 @@ The [counter rollover case](cases/rollover.ceru) uses a computed array length to
 
 The [project test](scripts/project_images.py) uses [multi-file images in Cerune](https://github.com/Cerune-Lang/Cerune/pull/578). Two stations each have a `rate.ceru` with `12 / n` at the same byte offset. If both arguments are zero, evaluation stops in the east file (2) first. If only the west argument is zero, it stops in the west file (3). Both print `計測` before they stop. The test checks the file ID on all eight source runs and on saved IR and VM programs after deleting the sources.
 
+Two cases require a build with [Cerune #714](https://github.com/Cerune-Lang/Cerune/pull/714). Adding 2,047 local functions per station gives the west calculation ID 4096. With east fixed at 3, west set to 2 gives a total of 10. Setting west to 0 stops at the west expression. Both replays must preserve the call order and output.
+
 Three more cases use [bundled imports](https://github.com/Cerune-Lang/Cerune/pull/626). The east station imports `std:option`, giving the declaration file ID 3 and the west station ID 4. We check all eight recorded uses of the type against byte ranges counted in the original files. Two zeroes stop in the east. A zero only in the west stops there. When the west station receives `None`, it uses 2, giving `12 / 3 + 12 / 2` or 10.
 
 [Five slice cases](https://github.com/Cerune-Lang/Cerune/pull/627) lend parts of `[0, 3, 2, 0]` to both stations. Passing `[1..2]` east and `[2..3]` west gives 10. An empty slice stops at the station's `ns[0]`. A west end of 5 stops in the caller. When both errors are possible, the empty east slice stops execution first. Every failure prints just `計測`.
