@@ -89,6 +89,14 @@ The [project test](scripts/project_images.py) uses [multi-file images in Cerune]
 
 Two cases require a build with [Cerune #714](https://github.com/Cerune-Lang/Cerune/pull/714). Adding 2,047 local functions per station gives the west calculation ID 4096. With east fixed at 3, west set to 2 gives a total of 10. Setting west to 0 stops at the west expression. Both replays must preserve the call order and output.
 
+With a development build that includes [Cerune #716](https://github.com/Cerune-Lang/Cerune/pull/716), select two projects close to the 8 MiB limit.
+
+```sh
+python3 scripts/project_images.py --binary /path/to/cerune --near-limit
+```
+
+Each station declares 34 functions that keep a string alive across integer assignments. At 100 assignments, the VM writes the slot field names once. At 102, the IR also writes its parameter field names once. The first program prints a total of 10. The second stops at the west station’s `12 / n`. The test checks the saved `n` operands and compares call order, output and stop location after the source files are gone.
+
 Three more cases use [bundled imports](https://github.com/Cerune-Lang/Cerune/pull/626). The east station imports `std:option`, giving the declaration file ID 3 and the west station ID 4. We check all eight recorded uses of the type against byte ranges counted in the original files. Two zeroes stop in the east. A zero only in the west stops there. When the west station receives `None`, it uses 2, giving `12 / 3 + 12 / 2` or 10.
 
 [Five slice cases](https://github.com/Cerune-Lang/Cerune/pull/627) lend parts of `[0, 3, 2, 0]` to both stations. Passing `[1..2]` east and `[2..3]` west gives 10. An empty slice stops at the station's `ns[0]`. A west end of 5 stops in the caller. When both errors are possible, the empty east slice stops execution first. Every failure prints just `計測`.
