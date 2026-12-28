@@ -15,11 +15,14 @@ class SavedImages(unittest.TestCase):
     case = Path(__file__).resolve().parents[1] / "cases/basic_arithmetic.ceru"
     spec = {"kind": "success", "stdout": "42\n"}
 
-    def run_check(self, *, mismatch=False, refusal=None, partial=False, reason="unsupported scalar type"):
+    def run_check(self, *, mismatch=False, refusal=None, partial=False, reason="unsupported scalar type",
+                  failed_routes=()):
         builds = []
         replays = []
 
         def fake(args, timeout):
+            if args[1] in failed_routes:
+                return CompletedProcess(args, 0, b"wrong output\n", b"")
             if args[1] == "build":
                 builds.append(args[2])
                 self.assertEqual(Path(args[3]).read_bytes(), self.case.read_bytes())
@@ -57,6 +60,14 @@ class SavedImages(unittest.TestCase):
         failures, reason = self.run_check(mismatch=True)
         self.assertEqual(failures, 1)
         self.assertIn("saved event history differs", reason)
+
+    def test_saved_histories_use_the_first_valid_source_or_replay(self):
+        for failed, reference in ((("run",), "run-mir"), (("run", "run-mir", "run-vm"), "run-image ir")):
+            with self.subTest(failed=failed):
+                self.assertEqual(self.run_check(failed_routes=failed)[0], len(failed))
+                count, errors = self.run_check(failed_routes=failed, mismatch=True)
+                self.assertEqual(count, len(failed) + 1)
+                self.assertIn(f"[run-image vm]: saved event history differs from {reference}", errors)
 
     def test_replay_checks_the_importing_file_number(self):
         case = self.case.parents[1] / "modules/utf8_parent.ceru"

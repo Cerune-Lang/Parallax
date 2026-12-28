@@ -54,6 +54,21 @@ def stop_span(source, spec):
     return start, start + len(expression)
 
 
+def stop_node(result, spec, span, file_id):
+    """Only the node number can vary with the program. Compare its digits across routes."""
+    if spec["kind"] == "failure":
+        prefix = f"cerune: runtime-v1 code={spec['code']}"
+    else:
+        prefix = input_diagnostic(spec)
+    location = f" file={file_id}" if file_id else ""
+    suffix = f"{location} bytes={span[0]}..{span[1]}\n"
+    match = re.fullmatch(re.escape(prefix.encode()) + rb" node=(0|[1-9][0-9]*)"
+                         + re.escape(suffix.encode()), result.stderr)
+    if not match:
+        raise ValueError("diagnostic differs from expected stop location or reason")
+    return match[1]
+
+
 def check_history(result, records, spec, span, *, file_id=0):
     """Match the final event to the expected source file, expression and CLI."""
     if any(not isinstance(event, dict) for event in records):
@@ -62,7 +77,8 @@ def check_history(result, records, spec, span, *, file_id=0):
         raise ValueError("missing complete trace")
     stops = []
     for index, event in enumerate(records[:-1], 1):
-        if (event.get("schema") != "trace-v1" or event.get("seq") != index
+        if (event.get("schema") != "trace-v1"
+                or type(event.get("seq")) is not int or event["seq"] != index
                 or event.get("event") in (None, "end")):
             raise ValueError("invalid trace sequence")
         if event["event"] == "stop":
@@ -82,13 +98,12 @@ def check_history(result, records, spec, span, *, file_id=0):
     if len(stops) != 1 or stops[0] != records[-2]:
         raise ValueError("expected one final stop")
     stop = stops[0]
-    start, end = span
     node = stop.get("node")
     if (type(node) is not int or node < 0
             or type(stop.get("file")) is not int or stop["file"] != file_id
-            or stop.get("code") != spec["code"] or (stop.get("start"), stop.get("end")) != span):
+            or type(stop.get("start")) is not int or type(stop.get("end")) is not int
+            or stop.get("code") != spec["code"] or (stop["start"], stop["end"]) != span):
         raise ValueError("stop differs from expected expression or reason")
-    location = f" file={file_id}" if file_id else ""
     if spec["kind"] in ("read_failure", "argument_failure", "file_failure"):
         if spec["kind"] == "file_failure":
             operation = spec["operation"]
@@ -96,11 +111,7 @@ def check_history(result, records, spec, span, *, file_id=0):
             operation = "get" if spec["kind"] == "argument_failure" else "read-line"
         if stop.get("operation") != operation:
             raise ValueError(f"expected a {operation} stop")
-        prefix = input_diagnostic(spec)
-    else:
-        prefix = f"cerune: runtime-v1 code={spec['code']}"
-    diagnostic = f"{prefix} node={node}{location} bytes={start}..{end}\n"
-    if result.stderr != diagnostic.encode():
+    if stop_node(result, spec, span, file_id) != str(node).encode("ascii"):
         raise ValueError("diagnostic and trace-v1 disagree")
 
 
@@ -121,7 +132,7 @@ def checked_run(args, spec, timeout, span, *, trace, file_id=0, input_bytes=None
     if not compare_result(result, spec):
         raise ValueError(f"unexpected exit, stdout or diagnostic (exit {result.returncode})")
     if not trace:
-        return None
+        return stop_node(result, spec, span, file_id) if span is not None else None
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "events.jsonl"
         observed = run([*args, "--trace", str(path), *tail], timeout)
@@ -179,7 +190,7 @@ def check_standard_inputs(binary, source_bytes, module_name, expression, cases, 
     print(f"Checked {len(cases)} {module_name} inputs across {len(routes)} source routes and both images")
 
 
-def check_image(binary, route, case, spec, timeout, span, reference):
+def check_image(binary, route, case, spec, timeout, span):
     with tempfile.TemporaryDirectory(prefix="parallax-image-") as folder:
         source = Path(folder) / case.name
         source.write_bytes(case.read_bytes())
@@ -195,41 +206,48 @@ def check_image(binary, route, case, spec, timeout, span, reference):
         if build.returncode or build.stdout or build.stderr or not image.is_file():
             raise ValueError(f"unexpected build result (exit {build.returncode})")
         source.unlink()
-        records = checked_run([str(binary), "run-image", route, str(image)],
-                              spec, timeout, span, trace=True, file_id=spec.get("file_id", 0))
-        if records != reference:
-            raise ValueError("saved event history differs from run")
+        return checked_run([str(binary), "run-image", route, str(image)],
+                           spec, timeout, span, trace=True, file_id=spec.get("file_id", 0))
 
 
 def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_ssa=False,
                verify_images=False):
     routes = execution_routes(verify_ssa, include_ssa=include_ssa)
     trace = verify_ssa or verify_images
-    span = stop_span(case.read_bytes(), spec) if trace else None
+    span = stop_span(case.read_bytes(), spec) if trace or "expression" in spec else None
     file_id = spec.get("file_id", 0)
     if type(file_id) is not int or file_id < 0:
         raise ValueError("file_id must be a non-negative integer")
     reference = None
+
+    def compare(label, observation, kind):
+        # Use the first result that passed the fixture, even when every source run failed.
+        nonlocal reference
+        if observation is None:
+            return
+        if reference is None:
+            reference = (label, observation)
+        elif observation != reference[1]:
+            raise ValueError(f"{kind} differs from {reference[0]}")
+
     failures = 0
     for command, flags in routes:
         args = [str(binary), command, str(case.resolve()), *flags]
         label = " ".join([command, *flags])
         try:
-            records = checked_run(args, spec, timeout, span, trace=trace, file_id=file_id)
-            if command == "run":
-                reference = records
-            elif records != reference:
-                raise ValueError("event history differs from run")
+            observation = checked_run(args, spec, timeout, span, trace=trace, file_id=file_id)
+            compare(label, observation, "event history" if trace else "stop node")
             if not quiet:
                 print(f"PASS {case.name} [{label}]")
         except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
             failures += 1
             print(f"FAIL {case.name} [{label}]: {exc}", file=sys.stderr)
-    if verify_images and reference is not None:
+    if verify_images:
         for route in ("ir", "vm"):
             label = "build refusal" if "image_error" in spec else "run-image"
             try:
-                check_image(binary, route, case, spec, timeout, span, reference)
+                records = check_image(binary, route, case, spec, timeout, span)
+                compare(f"{label} {route}", records, "saved event history")
                 if not quiet:
                     print(f"PASS {case.name} [{label} {route}]")
             except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
@@ -263,7 +281,7 @@ def main():
     parser.add_argument("--cases", default="cases", type=Path)
     parser.add_argument("--timeout", default=10, type=int)
     parser.add_argument("--verify-ssa", action="store_true",
-                        help="compare the SSA passes, stop locations and trace events for self-contained fixtures")
+                        help="compare the SSA passes and trace events across all eight source runs")
     parser.add_argument("--verify-images", action="store_true",
                         help="save and replay IR and VM images for single-file cases, checking traces")
     args = parser.parse_args()
