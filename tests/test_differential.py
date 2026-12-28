@@ -90,10 +90,72 @@ class TraceChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stop_span(source, self.spec)
 
+    def test_plain_runs_compare_the_exact_stop_without_enabling_trace(self):
+        path = Path(__file__).resolve().parents[1] / "cases/stop_after_loop.ceru"
+        spec = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+        source = path.read_bytes()
+        start, end = stop_span(source, spec)
+        wrong = source.index(b"1 / 0")
+        reason = "cerune: runtime-v1 code=division-by-zero"
+        good = f"{reason} node=3 bytes={start}..{end}\n"
+        for message, failures in (
+            (good, 0),
+            (f"{reason} node=3 bytes={wrong}..{wrong + 5}\n", 3),
+            (good.replace("node=3 ", ""), 3),
+            (good.replace("node=3", "node=03"), 3),
+            (good.replace("bytes=", "file=1 bytes="), 3),
+            (good + "extra\n", 3),
+        ):
+            result = subprocess.CompletedProcess([], 1, spec["stdout"].encode(), message.encode())
+            with self.subTest(message=message), patch("scripts.differential.execute", return_value=result) as run:
+                with redirect_stderr(StringIO()):
+                    self.assertEqual(check_case("cerune", path, spec, 1, False, quiet=True), failures)
+                self.assertEqual(run.call_count, 3)
+                for call in run.call_args_list:
+                    self.assertNotIn("--trace", call.args[0])
+
+        def different_vm_node(args, timeout):
+            message = good.replace("node=3", "node=4") if args[1] == "run-vm" else good
+            return subprocess.CompletedProcess(args, 1, spec["stdout"].encode(), message.encode())
+
+        with patch("scripts.differential.execute", side_effect=different_vm_node), redirect_stderr(StringIO()):
+            self.assertEqual(check_case("cerune", path, spec, 1, False, quiet=True), 1)
+
+    def test_invalid_run_does_not_fail_other_routes_or_disable_their_comparison(self):
+        path = Path(__file__).resolve().parents[1] / "cases/stop_after_loop.ceru"
+        spec = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+        start, end = stop_span(path.read_bytes(), spec)
+
+        def fake(args, timeout):
+            offset = 0 if args[1] == "run" else start
+            node = 4 if mismatch and args[1] == "run-vm" else 3
+            if "--trace" in args:
+                stop = dict(self.stop, node=node, start=offset, end=end)
+                Path(args[-1]).write_text(json.dumps(stop) + "\n" + json.dumps(self.end))
+            message = f"cerune: runtime-v1 code=division-by-zero node={node} bytes={offset}..{end}\n"
+            return subprocess.CompletedProcess(args, 1, spec["stdout"].encode(), message.encode())
+
+        for trace in (False, True):
+            for mismatch in (False, True):
+                with self.subTest(trace=trace, mismatch=mismatch), patch("scripts.differential.execute", side_effect=fake):
+                    with redirect_stderr(StringIO()) as errors:
+                        failures = check_case("cerune", path, spec, 1, trace, quiet=True)
+                    self.assertEqual(failures, 2 if mismatch else 1)
+                    self.assertIn("[run]:", errors.getvalue())
+                    if mismatch:
+                        self.assertIn("[run-vm]:", errors.getvalue())
+                        self.assertIn("differs from run-mir", errors.getvalue())
+
+    def test_plain_failure_without_expression_still_compares_reason_and_output(self):
+        spec = {k: v for k, v in self.spec.items() if k != "expression"}
+        with patch("scripts.differential.execute", return_value=self.failure):
+            self.assertEqual(check_case("cerune", Path(__file__), spec, 1, False, quiet=True), 0)
+
     def test_cli_and_trace_must_identify_the_expected_site(self):
         check_history(self.failure, [self.stop, self.end], self.spec, (24, 29))
         for field, value in (("node", 4), ("file", 2), ("start", 23), ("end", 30),
-                             ("code", "integer-overflow"), ("seq", 2)):
+                             ("code", "integer-overflow"), ("seq", 2), ("seq", True),
+                             ("seq", 1.0), ("start", 24.0), ("end", 29.0)):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check_history(self.failure, [{**self.stop, field: value}, self.end], self.spec, (24, 29))
         with self.assertRaises(ValueError):
@@ -137,14 +199,15 @@ class TraceChecks(unittest.TestCase):
             return subprocess.CompletedProcess(args, 1, b"Invalid{offset: 1}\nafter\n", message.encode())
 
         with patch("scripts.differential.execute", side_effect=fake), redirect_stderr(StringIO()):
-            self.assertEqual(check_case("cerune", path, spec, 1, True, quiet=True), 0)
-            for wrong in (0, 2):
-                with self.subTest(file_id=wrong):
-                    self.assertEqual(check_case("cerune", path, dict(spec, file_id=wrong),
-                                                1, True, quiet=True), 8)
-            for invalid in (True, 1.0, -1, "1"):
-                with self.subTest(file_id=invalid), self.assertRaisesRegex(ValueError, "file_id"):
-                    check_case("cerune", path, dict(spec, file_id=invalid), 1, True, quiet=True)
+            for trace, routes in ((False, 3), (True, 8)):
+                self.assertEqual(check_case("cerune", path, spec, 1, trace, quiet=True), 0)
+                for wrong in (0, 2):
+                    with self.subTest(file_id=wrong, trace=trace):
+                        self.assertEqual(check_case("cerune", path, dict(spec, file_id=wrong),
+                                                    1, trace, quiet=True), routes)
+                for invalid in (True, 1.0, -1, "1"):
+                    with self.subTest(file_id=invalid, trace=trace), self.assertRaisesRegex(ValueError, "file_id"):
+                        check_case("cerune", path, dict(spec, file_id=invalid), 1, trace, quiet=True)
 
     def test_observer_and_pass_differences_are_detected(self):
         def fake(args, timeout):

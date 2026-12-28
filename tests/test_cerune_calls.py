@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import unittest
@@ -75,7 +76,10 @@ class CallProtocolTests(unittest.TestCase):
 
     def test_four_routes_and_stdout(self):
         case = CallCase(7, 3, 0)
-        good = subprocess.CompletedProcess([], 1, b"3\n", b"cerune: runtime-v1 code=division-by-zero\n")
+        raw = case.source().replace("\n", os.linesep).encode()
+        start = raw.index(b"1 / 0")
+        message = f"cerune: runtime-v1 code=division-by-zero node=3 bytes={start}..{start + 5}\n"
+        good = subprocess.CompletedProcess([], 1, b"3\n", message.encode())
         bad = subprocess.CompletedProcess([], 1, b"", good.stderr)
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
             with patch("differential.execute", return_value=good) as run:

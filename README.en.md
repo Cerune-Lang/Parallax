@@ -54,9 +54,11 @@ The [standard module examples](modules) run in eight source configurations and r
 
 | Command | What it checks |
 | --- | --- |
-| Default | Exit code, stdout and stop reason on HIR, MIR and VM |
+| Default | Exit code, stdout and stop reason on HIR, MIR and VM. With `expression`, check the file number and byte span and compare node IDs across all three routes. |
 | `--verify-ssa` | Adds unmodified SSA and four individual passes for constant folding, copy elimination, conditional constant propagation and loop-invariant code motion. Checks tracing and compares events across all eight runs |
 | `--verify-images` | Checks output, diagnostics, tracing and events on the three default routes and the saved IR and VM programs. Combine with `--verify-ssa` for eight source runs and two saved programs. |
+
+Parallax checks each route against the expected result and compares node IDs or event histories with the first passing route. With `--verify-images`, it checks both saved programs even if every source run fails.
 
 The suite saves every program in `cases` as IR and VM images, removes the temporary source copy and runs both images with `run-image`. Each image contains the full source. Use fixtures suitable for publication.
 

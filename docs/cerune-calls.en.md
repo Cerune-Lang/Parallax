@@ -28,4 +28,4 @@ The Cerune generator writes version 1, count 16 and then `mode`, `a` and `b` for
 | 4, 5 | Original array after copying and updating, string arguments and returns |
 | 6, 7 | Early void return and failure after printing the first argument |
 
-Each mode 7 input also runs the two variants above. The default checks status, output and error code in HIR, MIR, SSA and VM. With `--with-ssa`, four individual SSA passes bring the total to [eight variants](../README.en.md). The runner compares results with tracing on and off, event order and stop sites. These tests cover nonrecursive calls. Follow the [security reporting process](../SECURITY.md) for sensitive findings.
+Each mode 7 input also runs the two variants above. The default checks exit status, output, error code and the location of the failing expression in HIR, MIR, SSA and VM. With `--with-ssa`, four individual SSA passes bring the total to [eight variants](../README.en.md). The runner compares results with tracing on and off, event order and stop sites. These tests cover nonrecursive calls. Follow the [security reporting process](../SECURITY.md) for sensitive findings.
