@@ -25,6 +25,8 @@ python3 scripts/cerune_calls.py --with-ssa --verify-images --binary /path/to/cer
 
 [同じ関数を3回呼ぶ例](../cases/record_array_index.json)では、呼び出した直後に実行中の関数がいくつあるかを `call_depths` で指定します。順番に呼ぶと `[1, 1, 1]`、最初の呼出しの中で再び呼ぶと2個目は `2` になります。
 
+[終了処理の例](../cases/scope_exit/release.json)の `call_sites` には、実際に呼び出す順で入口ファイルの該当箇所を書きます。まず `read(true)`、次に内側の `defer finish(9);`、最後に外側の `defer finish(8);` です。各文字列はファイル内で一意に特定できるものを選びます。記録を検査するときは改行を含む UTF-8 のバイト位置を照合するため、すべての経路が同じ位置を誤って報告した場合も検出できます。
+
 ## 関数を抜けるときに何が起こるか
 
 `defer` が使える Cerune 開発版で、[2例](../cases/scope_exit)を実行できます。

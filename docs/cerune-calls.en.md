@@ -25,6 +25,8 @@ Each return must match the innermost active call. All calls must return on succe
 
 [Three calls to the same function](../cases/record_array_index.json) use `call_depths` to count active calls just after each entry. Sequential calls give `[1, 1, 1]`. If the first call entered the function again, the second number would be `2`.
 
+In the [cleanup example](../cases/scope_exit/release.json), `call_sites` lists snippets from the single source file in execution order. The call to `read(true)` comes first, followed by the inner `defer finish(9);` and then the outer `defer finish(8);`. Pick snippets that each occur once in the source. Trace checks compare their UTF-8 byte offsets, including line breaks, so even a location error shared by every route fails the test.
+
 ## What happens on the way out?
 
 Run [two cases](../cases/scope_exit) with a development build of Cerune that supports `defer`.

@@ -47,11 +47,30 @@ def stop_span(source, spec):
         return None
     if spec["kind"] != "failure" or not isinstance(spec.get("expression"), str):
         raise ValueError("expected success or a failure with a source expression")
-    expression = spec["expression"].encode()
+    return source_span(source, spec["expression"])
+
+
+def source_span(source, text):
+    if not isinstance(text, str):
+        raise ValueError("expected source text")
+    expression = text.encode()
     start = source.find(expression)
     if not expression or start < 0 or source.find(expression, start + 1) >= 0:
-        raise ValueError("failure needs an expression that occurs exactly once")
+        raise ValueError("expected source text that occurs exactly once")
     return start, start + len(expression)
+
+
+def check_call_sites(records, sites):
+    # These fixtures refer to a single source. Imported files need their own source IDs.
+    actual = []
+    for event in records:
+        if event["event"] == "call":
+            site = tuple(event.get(k) for k in ("file", "start", "end"))
+            if any(type(n) is not int for n in site):
+                raise ValueError("invalid call site")
+            actual.append(site)
+    if actual != sites:
+        raise ValueError(f"unexpected call sites: expected {sites}, got {actual}")
 
 
 def stop_node(result, spec, span, file_id):
@@ -239,7 +258,13 @@ def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_
                verify_images=False):
     routes = execution_routes(verify_ssa, include_ssa=include_ssa)
     trace = verify_ssa or verify_images
-    span = stop_span(case.read_bytes(), spec) if trace or "expression" in spec else None
+    source = case.read_bytes() if trace or "expression" in spec else None
+    span = stop_span(source, spec) if source is not None else None
+    sites = None
+    if trace and "call_sites" in spec:
+        if not isinstance(spec["call_sites"], list):
+            raise ValueError("call_sites must be a list of source snippets")
+        sites = [(0, *source_span(source, text)) for text in spec["call_sites"]]
     file_id = spec.get("file_id", 0)
     if type(file_id) is not int or file_id < 0:
         raise ValueError("file_id must be a non-negative integer")
@@ -250,6 +275,8 @@ def check_case(binary, case, spec, timeout, verify_ssa, *, quiet=False, include_
         nonlocal reference
         if observation is None:
             return
+        if sites is not None:
+            check_call_sites(observation, sites)
         if reference is None:
             reference = (label, observation)
         elif observation != reference[1]:
