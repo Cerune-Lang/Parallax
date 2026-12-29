@@ -22,11 +22,13 @@ class CallProtocolTests(unittest.TestCase):
         cases=decode(protocol(rows()))
         expected=("1\n","2\n","3\n-2\n1\n","91\n3\n","3\n6\n-2\n","3\ncall!\n","88\n")
         for case, stdout in zip(cases[:7],expected):
-            spec = {"kind": "success", "stdout": stdout}
-            self.assertEqual(case.oracle(), spec)
+            self.assertEqual(case.oracle()["kind"], "success")
+            self.assertEqual(case.oracle()["stdout"], stdout)
+        self.assertEqual(cases[1].oracle()["calls"], ["add", "twice", "add"])
+        self.assertEqual(cases[1].oracle()["returns"], ["add", "add", "twice"])
         self.assertEqual(cases[7].oracle(),{
             "kind": "failure", "code": "division-by-zero", "stdout": "3\n",
-            "expression": "1 / 0", "calls": ["seen"]})
+            "expression": "1 / 0", "calls": ["seen"], "returns": ["seen"]})
         self.assertEqual(cases[11].oracle()["stdout"],"91\n92\n4\n")
         self.assertEqual(cases[14].oracle()["stdout"],"3\n88\n")
 
@@ -62,6 +64,7 @@ class CallProtocolTests(unittest.TestCase):
             raw = case.source().replace("\n", "\r\n").encode()
             spec = case.oracle()
             self.assertEqual(spec["calls"], order)
+            self.assertEqual(spec["returns"], order[:-1])
             start, end = stop_span(raw, spec)
             self.assertEqual(raw[start:end].decode(), expression)
             self.assertGreater(start, raw.decode().index(expression))

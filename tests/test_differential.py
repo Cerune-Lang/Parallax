@@ -151,6 +151,39 @@ class TraceChecks(unittest.TestCase):
         with patch("scripts.differential.execute", return_value=self.failure):
             self.assertEqual(check_case("cerune", Path(__file__), spec, 1, False, quiet=True), 0)
 
+    def test_only_the_innermost_call_can_return(self):
+        def events(*pairs):
+            return [dict(schema="trace-v1", seq=i, event=kind, function=name)
+                    for i, (kind, name) in enumerate(pairs, 1)]
+
+        enter, nested = ("call", "read"), ("call", "close")
+        leave, done = ("return", "read"), ("return", "close")
+        spec = dict(kind="success", calls=["read", "close"], returns=["close", "read"])
+        check_history(None, events(enter, nested, done, leave) + [self.end], spec, None)
+        for steps in [(enter, nested, leave, done), (done,), (enter,), (enter, done),
+                      (("call", None), ("return", None)), (enter, ("return", ""))]:
+            with self.subTest(steps=steps), self.assertRaises(ValueError):
+                check_history(None, events(*steps) + [self.end], dict(kind="success"), None)
+        # Both functions ran, but close ran after read had returned.
+        with self.assertRaisesRegex(ValueError, "return order"):
+            check_history(None, events(enter, leave, nested, done) + [self.end], spec, None)
+        recursive = events(enter, enter, leave, leave) + [self.end]
+        twice = dict(kind="success", calls=["read", "read"], returns=["read", "read"])
+        check_history(None, recursive, dict(twice, call_depths=[1, 2]), None)
+        for depths in [[1, 1], [True, 2]]:
+            with self.assertRaisesRegex(ValueError, "nesting"):
+                check_history(None, recursive, dict(twice, call_depths=depths), None)
+
+    def test_stop_preserves_the_unfinished_call(self):
+        call = dict(schema="trace-v1", seq=1, event="call", function="read")
+        leave = dict(call, seq=2, event="return")
+        expected = dict(self.spec, calls=["read"], returns=[])
+        check_history(self.failure, [call, dict(self.stop, seq=2), self.end], expected, (24, 29))
+        for name, reason in [("read", "return order"), ("other", "active call")]:
+            events = [call, dict(leave, function=name), dict(self.stop, seq=3), self.end]
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, reason):
+                check_history(self.failure, events, expected, (24, 29))
+
     def test_cli_and_trace_must_identify_the_expected_site(self):
         check_history(self.failure, [self.stop, self.end], self.spec, (24, 29))
         for field, value in (("node", 4), ("file", 2), ("start", 23), ("end", 30),
@@ -217,7 +250,10 @@ class TraceChecks(unittest.TestCase):
                 if "ssa-sccp-v1" in args:
                     output = b"changed\n"
                 if "ssa-licm-v1" in args:
-                    events.insert(0, {"schema": "trace-v1", "event": "call", "seq": 1})
+                    events[:0] = [
+                        dict(schema="trace-v1", event="call", function="extra", seq=1),
+                        dict(schema="trace-v1", event="return", function="extra", seq=2),
+                    ]
                 Path(args[-1]).write_text("".join(json.dumps(row) + "\n" for row in events))
             return subprocess.CompletedProcess(args, 0, output, b"")
 

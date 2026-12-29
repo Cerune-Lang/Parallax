@@ -40,7 +40,10 @@ class SavedImages(unittest.TestCase):
                 self.assertTrue(image.is_file())
                 self.assertFalse((image.parent / self.case.name).exists())
                 if mismatch and args[2] == "vm":
-                    events.insert(0, {"schema": "trace-v1", "event": "call", "seq": 1})
+                    events[:0] = [
+                        dict(schema="trace-v1", event="call", function="extra", seq=1),
+                        dict(schema="trace-v1", event="return", function="extra", seq=2),
+                    ]
             if "--trace" in args:
                 Path(args[-1]).write_text("".join(json.dumps(e) + "\n" for e in events))
             return CompletedProcess(args, 0, b"42\n", b"")

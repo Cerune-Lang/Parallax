@@ -87,6 +87,31 @@ def check_history(result, records, spec, span, *, file_id=0):
         calls = [e.get("function") for e in records if e.get("event") == "call"]
         if calls != spec["calls"]:
             raise ValueError("unexpected call order before the stop")
+    # A stop can interrupt a call. Successful execution must return from every call.
+    active = []
+    depths = []
+    returned = []
+    for event in records:
+        if event["event"] not in ("call", "return"):
+            continue
+        name = event.get("function")
+        if not isinstance(name, str) or not name:
+            raise ValueError("missing function name in call or return")
+        if event["event"] == "call":
+            active.append(name)
+            depths.append(len(active))
+        else:
+            if not active or active.pop() != name:
+                raise ValueError("return does not match the active call")
+            returned.append(name)
+    if span is None and active:
+        raise ValueError("missing return on success")
+    if "returns" in spec and returned != spec["returns"]:
+        raise ValueError("unexpected return order")
+    if "call_depths" in spec:
+        expected = spec["call_depths"]
+        if depths != expected or any(type(n) is not int for n in expected):
+            raise ValueError("unexpected call nesting")
     if "branches" in spec:
         taken = [e.get("taken") for e in records if e.get("event") == "branch"]
         if any(type(flag) is not bool for flag in taken) or taken != spec["branches"]:

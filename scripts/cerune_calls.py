@@ -78,13 +78,18 @@ class CallCase:
         elif self.mode == 6: output = "88\n" if b == 0 else f"{a}\n88\n"
         elif self.mode == 7:
             return {"kind": "failure", "code": "division-by-zero", "stdout": f"{a}\n",
-                    "expression": "1 / 0", "calls": ["seen"]}
+                    "expression": "1 / 0", "calls": ["seen"], "returns": ["seen"]}
         elif self.mode in (8, 9):
             return {"kind": "failure", "code": "division-by-zero", "stdout": f"開始\n{a}\n",
                     "expression": "11 / n" if self.mode == 8 else "22 / n",
-                    "calls": ["first"] if self.mode == 8 else ["first", "second"]}
+                    "calls": ["first"] if self.mode == 8 else ["first", "second"],
+                    "returns": [] if self.mode == 8 else ["first"]}
         else: raise ValueError("unknown mode")
-        return {"kind":"success", "stdout":output}
+        calls = (["add"], ["add", "twice", "add"], ["seen", "seen", "add"],
+                 ["decide"], ["changed"], ["label"], ["display"])[self.mode]
+        # The outer call to twice returns after its inner add.
+        returns = ["add", "add", "twice"] if self.mode == 1 else calls
+        return {"kind": "success", "stdout": output, "calls": calls, "returns": returns}
 
 def decode(text):
     lines = text.splitlines()
