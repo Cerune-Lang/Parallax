@@ -10,12 +10,30 @@ Both saved images must preserve argument order and stop sites for all 20 call ca
 
 Both versions of `add(first(x), second(0))` print the same text and number before division by zero. The call order and byte range identify the last expression evaluated.
 
-| x | Calls | Failing expression |
-| --- | --- | --- |
-| 0 | first | `11 / n` |
-| 1 | first → second | `22 / n` |
+| x | Calls | Returned before the stop | Failing expression |
+| --- | --- | --- | --- |
+| 0 | first | None | `11 / n` |
+| 1 | first → second | first | `22 / n` |
 
 Both stop before entering `add`. Python predicts the calls and the failing expression independently. The runner counts UTF-8 bytes from the start of the file, including line endings.
+
+## Why check return order?
+
+In `twice(add(a, b))`, the argument call returns before `twice` calls `add` again. The calls are `add → twice → add`. The returns are `add → add → twice`.
+
+Each return must match the innermost active call. All calls must return on success. For a runtime stop, [this example](../cases/rollover.json) uses `"returns": []` to require that execution stopped before any function returned. Omitting `returns` still checks nesting.
+
+[Three calls to the same function](../cases/record_array_index.json) use `call_depths` to count active calls just after each entry. Sequential calls give `[1, 1, 1]`. If the first call entered the function again, the second number would be `2`.
+
+## What happens on the way out?
+
+Run [two cases](../cases/scope_exit) with a development build of Cerune that supports `defer`.
+
+```sh
+python3 scripts/differential.py --binary /path/to/cerune --cases cases/scope_exit --verify-ssa --verify-images
+```
+
+On [early return](../cases/scope_exit/release.ceru), the inner `finish(9)` returns first, followed by the outer `finish(8)`. Only then does the caller print `5`. When [saving fails](../cases/scope_exit/release_failure.ceru), `save` prints `7` and stops at division by zero. Both `read` and `save` are still active, and `finish` has yet to run.
 
 ## How the 20 cases are built
 

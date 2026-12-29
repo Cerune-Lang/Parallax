@@ -48,6 +48,8 @@ jobs:
         run: python3 parallax/scripts/differential.py --binary cerune/target/debug/cerune --cases parallax/benchmarks/llm/semantics_v2
       - name: Compare execution routes
         run: python3 parallax/scripts/differential.py --binary cerune/target/debug/cerune --cases parallax/cases --verify-ssa --verify-images
+      - name: Check deferred returns and stops during cleanup
+        run: python3 parallax/scripts/differential.py --binary cerune/target/debug/cerune --cases parallax/cases/scope_exit --verify-ssa --verify-images
       - name: Compare enum payloads across eight source executions and saved IR and VM
         run: python3 parallax/scripts/differential.py --binary cerune/target/debug/cerune --cases parallax/cases/enum_arrays --verify-ssa --verify-images
       - name: Check borrowed UTF-8 fields and the entry file of an invalid slice

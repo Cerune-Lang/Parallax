@@ -10,12 +10,30 @@ python3 scripts/cerune_calls.py --with-ssa --verify-images --binary /path/to/cer
 
 `add(first(x), second(0))` の二つの例は、同じ文字列と数値を出力した後、どちらもゼロ除算で止まります。呼出し順と停止位置から、最後に計算した式が分かります。
 
-| x | 呼出し順 | 停止式 |
-| --- | --- | --- |
-| 0 | first | `11 / n` |
-| 1 | first → second | `22 / n` |
+| x | 呼出し順 | 停止までに戻った関数 | 停止式 |
+| --- | --- | --- | --- |
+| 0 | first | なし | `11 / n` |
+| 1 | first → second | first | `22 / n` |
 
 両方とも `add` に入る前に止まります。Python で期待した順と位置を求め、各経路の記録と照合します。位置は改行も含めてソース先頭から UTF-8 のバイト数で数えます。
+
+## 戻り順を調べる理由
+
+`twice(add(a, b))` では、引数の `add` が戻ってから `twice` が入り、その中で再び `add` が呼ばれます。呼出し順は `add → twice → add`、戻り順は `add → add → twice` です。
+
+履歴を調べるときは、最後に入った関数から順に戻ることを確認します。正常終了ならすべての関数が戻ります。途中で止まった例では、[期待値の例](../cases/rollover.json)のように `"returns": []` と書くと、どの関数も戻る前に停止したことを確認できます。`returns` を省いた例でも呼出しと戻りの対応を検査します。
+
+[同じ関数を3回呼ぶ例](../cases/record_array_index.json)では、呼び出した直後に実行中の関数がいくつあるかを `call_depths` で指定します。順番に呼ぶと `[1, 1, 1]`、最初の呼出しの中で再び呼ぶと2個目は `2` になります。
+
+## 関数を抜けるときに何が起こるか
+
+`defer` が使える Cerune 開発版で、[2例](../cases/scope_exit)を実行できます。
+
+```sh
+python3 scripts/differential.py --binary /path/to/cerune --cases cases/scope_exit --verify-ssa --verify-images
+```
+
+[早期リターン](../cases/scope_exit/release.ceru)では、内側の `finish(9)`、外側の `finish(8)` が順に戻り、最後に呼出し元が `5` を表示します。[保存中の失敗](../cases/scope_exit/release_failure.ceru)では、`save` が `7` を表示してゼロ除算で止まります。その時点で `read` と `save` は実行中で、`finish` は呼出し前です。
 
 ## 20 例の作り方
 

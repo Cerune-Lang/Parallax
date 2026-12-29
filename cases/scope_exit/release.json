@@ -1,0 +1,19 @@
+{
+  "kind": "success",
+  "stdout": "9\n8\n5\n",
+  "calls": [
+    "read",
+    "finish",
+    "finish"
+  ],
+  "call_depths": [
+    1,
+    2,
+    2
+  ],
+  "returns": [
+    "finish",
+    "finish",
+    "read"
+  ]
+}

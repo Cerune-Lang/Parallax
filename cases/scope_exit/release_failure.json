@@ -1,0 +1,15 @@
+{
+  "kind": "failure",
+  "stdout": "7\n",
+  "code": "division-by-zero",
+  "expression": "1 / n",
+  "calls": [
+    "read",
+    "save"
+  ],
+  "call_depths": [
+    1,
+    2
+  ],
+  "returns": []
+}

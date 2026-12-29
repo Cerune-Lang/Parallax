@@ -1,0 +1,12 @@
+fn finish(value: i64) -> void { print(value); }
+
+fn read(early: bool) -> i64 {
+    defer finish(8);
+    if early {
+        defer finish(9);
+        return 5;
+    }
+    return 0;
+}
+
+print(read(true));
