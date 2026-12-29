@@ -6,6 +6,11 @@
     "finish",
     "finish"
   ],
+  "call_sites": [
+    "read(true)",
+    "defer finish(9);",
+    "defer finish(8);"
+  ],
   "call_depths": [
     1,
     2,

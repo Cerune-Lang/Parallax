@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.differential import check_case, check_history, compare_result, stop_span
+from scripts.differential import check_call_sites, check_case, check_history, compare_result, stop_span
 
 class TestOracle(unittest.TestCase):
     def test_file_stop_includes_progress_and_operation(self):
@@ -173,6 +173,35 @@ class TraceChecks(unittest.TestCase):
         for depths in [[1, 1], [True, 2]]:
             with self.assertRaisesRegex(ValueError, "nesting"):
                 check_history(None, recursive, dict(twice, call_depths=depths), None)
+
+    def test_deferred_calls_need_their_own_sites_even_when_every_route_agrees(self):
+        path = Path(__file__).resolve().parents[1] / "cases/scope_exit/release.ceru"
+        spec = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+        source = path.read_bytes()
+        def call(text):
+            start = source.index(text)
+            return dict(event="call", file=0, start=start, end=start + len(text))
+        read = call(b"read(true)")
+        inner = call(b"defer finish(9);")
+        outer = call(b"defer finish(8);")
+        good = [read, inner, outer, self.end]
+        bad = [read, inner, inner, self.end]
+        for records, images, failures in [(good, good, 0), (bad, bad, 10), (good, bad, 2)]:
+            errors = StringIO()
+            with patch("scripts.differential.checked_run", return_value=records), \
+                    patch("scripts.differential.check_image", return_value=images), \
+                    redirect_stderr(errors):
+                actual = check_case("cerune", path, spec, 3, True, quiet=True, verify_images=True)
+            self.assertEqual(actual, failures)
+            self.assertEqual(errors.getvalue().count("unexpected call sites"), failures)
+
+    def test_repeated_calls_can_share_one_site_but_must_use_integer_offsets(self):
+        event = dict(event="call", file=0, start=1, end=8)
+        sites = [(0, 1, 8)] * 2
+        check_call_sites([event, event], sites)
+        for change in [dict(file=1), dict(start=True), dict(end=None)]:
+            with self.assertRaisesRegex(ValueError, "call site"):
+                check_call_sites([event, dict(event, **change)], sites)
 
     def test_stop_preserves_the_unfinished_call(self):
         call = dict(schema="trace-v1", seq=1, event="call", function="read")
